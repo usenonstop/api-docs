@@ -23,28 +23,45 @@ interface Areas {
   land: number | null;
 }
 
+// DUPLEX e TRIPLEX seguem aceitos, mas nenhum imóvel tem mais esses tipos desde
+// setembro de 2026: viraram o `layout` do imóvel (Apartamento + layout Duplex).
+// Para buscar duplex, use o filtro `layout`.
 export type PropertyType =
+  // residencial
+  | "TERRENO_RESIDENCIAL"
+  | "TERRENO_RESIDENCIAL_EM_CONDOMINIO"
   | "APARTAMENTO_GARDEN"
   | "APARTAMENTO_TIPO"
+  | "CASA_DE_VILA"
+  | "CASA_EM_CONDOMINIO"
+  | "CASA_TIPO"
   | "COBERTURA"
   | "DUPLEX"
   | "FLAT"
   | "KITNET"
   | "LOFT"
+  | "SOBRADO"
   | "STUDIO"
   | "TRIPLEX"
+  | "VAGA_AUTONOMA"
+  // comercial
+  | "TERRENO_COMERCIAL"
   | "CASA_COMERCIAL"
-  | "CASA_DE_VILA"
-  | "CASA_EM_CONDOMINIO"
-  | "CASA_TIPO"
-  | "SOBRADO"
   | "CONJUNTO_COMERCIAL"
   | "EDIFICIO_MONOUSUARIO"
-  | "LAGE_CORPORATIVA"
-  | "GALPAO"
+  | "GALPAO_COMERCIAL"
+  | "LAJE_CORPORATIVA"
   | "LOJA_DE_RUA"
-  | "TERRENO_COMERCIAL"
-  | "TERRENO_RESIDENCIAL";
+  | "LOJA_DE_FACHADA_ATIVA"
+  // industrial
+  | "TERRENO_INDUSTRIAL"
+  | "GALPAO_INDUSTRIAL"
+  // rural
+  | "TERRENO_RURAL"
+  | "CASA_RURAL"
+  // logístico
+  | "GALPAO_LOGISTICO"
+  | "TERRENO_LOGISTICO";
 
 
 interface Available {
@@ -52,7 +69,7 @@ interface Available {
   longStay: boolean;
 }
 
-type Accepts = "PERMUTA" | "FINANCIAMENTO";
+type Accepts = "PERMUTA" | "FINANCIAMENTO" | "FGTS";
 
 type Status = "LANCAMENTO" | "CONSTRUCAO" | "REFORMA" | "NOVO" | "PADRAO";
 
@@ -166,6 +183,7 @@ type TransactionStatus =
 
 type ResidentialType =
   | "TERRENO_RESIDENCIAL"
+  | "TERRENO_RESIDENCIAL_EM_CONDOMINIO"
   | "APARTAMENTO_GARDEN"
   | "APARTAMENTO_TIPO"
   | "CASA_DE_VILA"
@@ -178,16 +196,18 @@ type ResidentialType =
   | "LOFT"
   | "SOBRADO"
   | "STUDIO"
-  | "TRIPLEX";
+  | "TRIPLEX"
+  | "VAGA_AUTONOMA";
 
 export type CommercialType =
   | "TERRENO_COMERCIAL"
   | "CASA_COMERCIAL"
   | "CONJUNTO_COMERCIAL"
   | "EDIFICIO_MONOUSUARIO"
-  | "GALPAO"
-  | "LAGE_CORPORATIVA"
-  | "LOJA_DE_RUA";
+  | "GALPAO_COMERCIAL"
+  | "LAJE_CORPORATIVA"
+  | "LOJA_DE_RUA"
+  | "LOJA_DE_FACHADA_ATIVA";
 
 type PropertySort =
   | "_id"
@@ -198,7 +218,24 @@ type PropertySort =
   | "values.sale"
   | "valuePerSquareMeter"
   | "values.longStay"
+  | "zapRating"
   | "transactionStatus";
+
+// Vaga, nos filtros `parkingCoverage`, `parkingAccess` e `parkingEvCharger`
+// (os mesmos valores do `ParkingLot` abaixo).
+type ParkingLotCoverage = "COBERTA" | "DESCOBERTA";
+type ParkingLotAccess = "INDEPENDENTE" | "PRESA_ENTRE_SI" | "PRESA_DE_TERCEIRO";
+type ParkingLotEvCharger = "INSTALADO" | "INFRAESTRUTURA";
+
+// Enquadramento legal da unidade, no filtro `classification`. Não é tipo de
+// imóvel: vale para qualquer tipo (um studio pode ser NR, um apartamento HMP).
+type UnitClassification =
+  | "NR_HOSPEDAGEM"
+  | "NR_OUTROS"
+  | "R2V"
+  | "HIS_1"
+  | "HIS_2"
+  | "HMP";
 
 type FilterCondoFeature =
   | "ACADEMIA"
@@ -236,6 +273,8 @@ type FilterFeature =
   | "DEPENDENCIA_DE_FUNCIONARIO"
   | "DEPOSITO"
   | "DESPENSA"
+  | "DOCA"
+  | "EDICULA"
   | "ELEVADOR_PRIVATIVO"
   | "ESPACO_GOURMET"
   | "GAS_ENCANADO"
@@ -258,6 +297,7 @@ type FilterFeature =
   | "PISO_PORCELANATO"
   | "PISO_LAMINADO"
   | "PISO_VINILICO"
+  | "QUINTAL"
   | "SACADA"
   | "SALA_INTIMA"
   | "SALA_CINEMA"
@@ -279,7 +319,7 @@ export interface ParkingLot {
   registryNumber: number | null;
 }
 
-type Use = "COMERCIAL" | "RESIDENCIAL";
+type Use = "RESIDENCIAL" | "COMERCIAL" | "INDUSTRIAL" | "RURAL" | "LOGISTICO";
 
 interface PropertyFilter {
   state: UF | null;

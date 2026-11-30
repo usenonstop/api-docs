@@ -272,6 +272,8 @@ cursor?: string //_id do último item; ativa a paginação por seek
 search?: string
 minVal?: number
 maxVal?: number
+minAreaVal?: number
+maxAreaVal?: number
 minPrivate?: number
 maxPrivate?: number
 minLand?: number
@@ -282,14 +284,20 @@ minTax?: number
 maxTax?: number
 minCondo?: number
 maxCondo?: number
+minYearBuilt?: number
+maxYearBuilt?: number
 minBaths?: number
 minRooms?: number
 minSuites?: number
 minParkingLots?: number
+parkingCoverage?: ParkingLotCoverage[]
+parkingAccess?: ParkingLotAccess[]
+parkingEvCharger?: ParkingLotEvCharger[]
 accepts?: Accepts[]
 status?: Status[]
 directFromDeveloper?: ("SIM" | "NAO")[]
 type?: PropertyType[]
+layout?: PropertyLayout[]
 use?: Use[]
 face?: Face[]
 state?: UF
@@ -297,6 +305,7 @@ city?: string
 areas?: string[]
 condoFeatures?: FilterCondoFeature[]
 features?: FilterFeature[]
+classification?: UnitClassification[]
 userSlug?: string
 collectionId?: string
 selected?: string[]
@@ -328,6 +337,14 @@ disponíveis para a transação selecionada. **Quando omitido vale `"VENDA"`.**
 Os parâmetros **sortBy** e **sortOrder** são obrigatórios definem a ordenação dos resultados. sortBy é o campo e 1 para 
 crescente ou -1 para decrescente.
 
+Na ordenação por `valuePerSquareMeter` (o R$/m² de venda), os imóveis sem R$/m² e
+os de valor implausível vão para o **fim**, nas duas direções. Implausível é acima
+de R$ 200 mil/m² ou, fora dos tipos `TERRENO_*`, abaixo de R$ 500/m²: quase sempre
+é área digitada errada. Nada sai da lista e o `total` não muda. Terreno não tem
+piso, porque o R$/m² dele é sobre a área do terreno, e terra rural a R$ 20/m² é
+real. Nem sempre foi assim: até 29/11/2026, o crescente abria justamente com esses
+imóveis.
+
 O parâmetro **cursor** é opcional e ativa a paginação por *seek* (apenas com a
 ordenação padrão por `_id`), recomendada para rolagem infinita: em vez de
 `currentPage`, envie no `cursor` o `_id` do último imóvel da página anterior
@@ -342,6 +359,11 @@ código nonStop, código imobiliária.
 Os parâmetros **minVal** e **maxVal** são opcionais e irão definir os limites de preço de acordo com o tipo de
 transação selecionada (venda ou locação).
 
+Os parâmetros **minAreaVal** e **maxAreaVal** são opcionais e definem os limites do
+preço por m² de **venda** (`valuePerSquareMeter`). Ele é o valor de venda dividido
+pela área privativa ou, nos tipos `TERRENO_*`, pela área do terreno. O imóvel só
+de locação não tem esse valor e fica de fora quando o filtro é usado.
+
 Os parâmetros **minPrivate** e **maxPrivate** são opcionais e irão definir os limites para área privativa dos imóveis.
 
 Os parâmetros **minLand** e **maxLand** são opcionais e irão definir os limites para área de terreno dos imóveis.
@@ -352,21 +374,50 @@ Os parâmetros **minTax** e **maxTax** são opcionais e irão definir os limites
 
 Os parâmetros **minCondo** e **maxCondo** são opcionais e irão definir os limites para o valor da taxa de condomínio.
 
+Os parâmetros **minYearBuilt** e **maxYearBuilt** são opcionais e definem os limites
+do ano de construção: o do condomínio ou, quando o condomínio não tem, o do
+próprio imóvel.
+
 O parâmetro **minBaths** é opcional e irá definir a quantidade mínima de banheiros.
 
 O parâmetro **minSuites** é opcional e irá definir a quantidade mínima de suítes.
 
 O parâmetro **minParkingLots** é opcional e irá definir a quantidade mínima de vagas de garagem.
+`0` não é "tanto faz": filtra os imóveis **sem** vaga.
 
-O parâmetro **accepts** é opcional e irá filtrar por imóveis que aceitem permuta, financiamento, ou ambos.
+Os parâmetros **parkingCoverage** e **parkingAccess** são opcionais e filtram pela
+vaga: coberta ou descoberta, independente ou presa. Com os dois, a **mesma** vaga
+precisa atender aos dois. "Coberta e independente" é uma vaga só, não uma coberta
+mais outra independente. Vaga sem essa informação não entra em nenhum dos lados.
+A maioria das vagas cadastradas ainda não a tem, então o filtro deixa de fora os
+imóveis que não informaram.
+
+O parâmetro **parkingEvCharger** é opcional e filtra onde carregar o carro elétrico:
+- `INSTALADO`: uma vaga do imóvel com carregador, ou o condomínio com carregador
+  compartilhado;
+- `INFRAESTRUTURA`: uma vaga preparada para o carregador, ou o condomínio com vagas
+  preparadas.
+
+Mais de um valor = qualquer um deles.
+
+O parâmetro **accepts** é opcional e filtra os imóveis que aceitem **todas** as formas
+selecionadas: permuta, financiamento e FGTS.
 
 O parâmetro **status** é opcional e irá filtrar por imóveis que estejam em um dos status selecionados.
 
 O parâmetro **directFromDeveloper** é opcional e filtra por quem vende: `SIM` traz só os imóveis vendidos pela própria construtora ("Direto com a construtora"), `NAO` só a revenda. Vazio ou os dois não filtra.
 
 O parâmetro **type** é opcional e irá filtrar por imóveis que sejam de uma das tipologias selecionadas.
+`DUPLEX` e `TRIPLEX` não acham nada desde setembro de 2026: viraram o **layout** do
+imóvel.
 
-O parâmetro **use** é opcional e irá filtrar por imóveis comerciais ou residenciais.
+O parâmetro **layout** é opcional e filtra pelos pisos da unidade, `DUPLEX` ou
+`TRIPLEX`, em qualquer tipo (apartamento, cobertura…). Mais de um valor = qualquer
+um deles.
+
+O parâmetro **use** é opcional e filtra pelo uso do imóvel: `RESIDENCIAL`,
+`COMERCIAL`, `INDUSTRIAL`, `RURAL` ou `LOGISTICO`. Mais de um valor = qualquer um
+deles.
 
 O parâmetro **face** é opcional e irá filtrar por imóveis com face para alguma das direções selecionadas.
 
@@ -379,6 +430,9 @@ O parâmetro **areas** é opcional e irá filtrar os imóveis nos bairros seleci
 O parâmetro **condoFeatures** é opcional e irá filtrar os imóveis que tenham todas as características selecionadas no condomínio.
 
 O parâmetro **features** é opcional e irá filtrar os imóveis que tenham todas as características selecionadas.
+
+O parâmetro **classification** é opcional e filtra pelo enquadramento legal da
+unidade (NR, R2V, HIS, HMP). Mais de um valor = qualquer um deles.
 
 O parâmetro **userSlug** é opcional e irá filtrar os imóveis onde o usuário em questão seja gestor primário ou secundário.
 
@@ -525,6 +579,8 @@ availableFor: "VENDA" | "LOCACAO"
 search?: string
 minVal?: number
 maxVal?: number
+minAreaVal?: number
+maxAreaVal?: number
 minPrivate?: number
 maxPrivate?: number
 minLand?: number
@@ -535,14 +591,20 @@ minTax?: number
 maxTax?: number
 minCondo?: number
 maxCondo?: number
+minYearBuilt?: number
+maxYearBuilt?: number
 minBaths?: number
 minRooms?: number
 minSuites?: number
 minParkingLots?: number
+parkingCoverage?: ParkingLotCoverage[]
+parkingAccess?: ParkingLotAccess[]
+parkingEvCharger?: ParkingLotEvCharger[]
 accepts?: Accepts[]
 status?: Status[]
 directFromDeveloper?: ("SIM" | "NAO")[]
 type?: PropertyType[]
+layout?: PropertyLayout[]
 use?: Use[]
 face?: Face[]
 state?: UF
@@ -550,6 +612,7 @@ city?: string
 areas?: string[]
 condoFeatures?: FilterCondoFeature[]
 features?: FilterFeature[]
+classification?: UnitClassification[]
 userSlug?: string
 collectionId?: string
 selected?: string[]
