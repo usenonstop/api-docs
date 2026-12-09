@@ -91,6 +91,7 @@ export interface Property {
     | "USUFRUTO"
   )[];
   base36Id: string;
+  privateId: string | null; // código do imóvel no sistema da imobiliária; na RE/MAX, o código iList
   transactionStatus:
   | "SEM_OBSERVACOES"
   | "VENDIDO"
