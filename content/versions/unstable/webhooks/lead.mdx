@@ -3,6 +3,8 @@ Disponibilizamos os seguintes webhooks para leads. Se o corretor fizer parte de 
 
 Com o [atendimento por IA](/versions/unstable/webhooks/ia) ligado na imobiliária, estes webhooks são o endpoint da IA: recebem só as leads que vão para ela.
 
+O corpo abaixo é o formato padrão. Para receber a lead no formato da Lais, do ZAP (Grupo OLX) ou do C2S, veja [Formatos de lead](/versions/unstable/webhooks/formatos).
+
 ``` ts filename="type.d.ts" copy
 //é enviado toda vez que o corretor recebe um lead:
 interface CreateLeadWebhook {
@@ -60,6 +62,8 @@ export interface PropertyEmbed {
   manager: User;
 }
 ```
+
+O endereço sai como o imóvel permite. Com **Ocultar endereço** ligado no imóvel, `address.number` vem vazio (`""`) e `address.complement` vem `null`. Com **Ocultar andar**, só o `complement` vem `null`.
 
 ## LeadOrigin
 ``` ts filename="type.d.ts" copy

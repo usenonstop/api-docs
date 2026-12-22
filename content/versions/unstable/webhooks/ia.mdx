@@ -28,8 +28,9 @@ da nonStop são três passos:
 
 Recebe a lead de portal (ZAP/Viva Real/OLX, ImovelWeb, Casa Mineira, Chaves na Mão e SP Imóvel)
 ou de formulário da Meta, quando o corretor que ficou com ela ligou a IA. O envio é o do
-webhook: corpo [`lead:create`](/versions/unstable/webhooks/lead), header
-`Authorization: Bearer <token>` e assinatura `X-Nonstop-Signature`
+webhook: o corpo no formato escolhido no cadastro ([`lead:create`](/versions/unstable/webhooks/lead)
+por padrão, ou um dos [formatos de parceiro](/versions/unstable/webhooks/formatos), como o da
+Lais), header `Authorization: Bearer <token>` e assinatura `X-Nonstop-Signature`
 ([Configuração](/versions/unstable/webhooks/configuracao)).
 
 Não vão para a IA:
@@ -86,8 +87,10 @@ agora como atendida pela IA.
   vai na hora para o WhatsApp do corretor, como se a IA estivesse desligada, e **não** entra na
   fila de reenvio. O resto é a regra dos
   [webhooks](/versions/unstable/webhooks/configuracao#falhas-seguidas): a imobiliária recebe o
-  aviso de falha, e na 3ª falha seguida o endpoint sai da lista. Sem endpoint, as leads seguem
-  direto para os corretores até ele ser cadastrado de novo.
+  aviso de falha, e na 3ª falha seguida o endpoint é pausado. Com ele pausado, as leads seguem
+  direto para os corretores até a imobiliária tocar em **Religar**.
+- **A lead não cabe no formato do endpoint** (no da Lais, lead sem telefone brasileiro ou sem
+  imóvel): ela não vai para a IA e segue na hora para o corretor.
 - **O serviço foi desligado, ou o corretor desligou a IA:** as leads que estavam com a IA vão para
   os corretores na hora.
 

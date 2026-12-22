@@ -3,7 +3,7 @@ import { Callout } from 'nextra/components'
 ## Cadastro
 
 Os webhooks são cadastrados pelo próprio anunciante, no painel da nonStop:
-**Configurações → Webhooks**
+**Configurações → API e webhooks**
 ([usenonstop.com/configuracoes?tab=webhook](https://www.usenonstop.com/configuracoes?tab=webhook)).
 A aba aparece para contas com plano ativo.
 
@@ -23,8 +23,13 @@ Para cada endpoint são três campos:
 
 Preencha pelo menos um dos dois últimos. Veja **Autenticação** abaixo.
 
+Os webhooks de leads têm um quarto campo, **Formato**. Por padrão, o corpo é o
+`lead:create` da nonStop. Também dá para receber a lead no formato da Lais, do ZAP
+(Grupo OLX) ou do C2S. Veja [Formatos de lead](/versions/unstable/webhooks/formatos).
+
 Dá para cadastrar mais de um endpoint por lista. Não dá para escolher eventos: cada
-endpoint recebe todos os da sua lista, e quem separa é o campo `event` do corpo.
+endpoint recebe todos os da sua lista, e quem separa é o campo `event` do corpo. Nos
+formatos de parceiro não há `event`: ali só chegam leads.
 
 ## Requisição
 
@@ -166,17 +171,20 @@ imóvel, porque ele leva o conteúdo do momento em que o evento nasceu, não o a
 Cada falha conta contra o endpoint, e uma entrega bem-sucedida zera a contagem.
 
 - **1ª e 2ª falha:** o e-mail da conta recebe um aviso com o endpoint e o erro.
-- **3ª falha:** o endpoint é **removido** da lista, e o e-mail da conta recebe o
-  aviso da remoção. A partir daí, nada mais é enviado para ele.
+- **3ª falha:** o endpoint para de receber, e o e-mail da conta recebe o aviso.
+  - O de **imóveis** é **removido** da lista.
+  - O de **leads** é **pausado**: fica na lista, com o formato, o token e a secret,
+    marcado como pausado. As leads seguem para os corretores pela nonStop.
 
 Depois de uma falha, as que vierem nos 10 minutos seguintes não contam: um lote de
 eventos que falha junto porque o seu servidor caiu gasta um aviso, não os três. Ou seja, para
-ser removido, o endpoint precisa falhar em três momentos diferentes, com pelo menos
+parar, o endpoint precisa falhar em três momentos diferentes, com pelo menos
 10 minutos entre eles e nenhuma entrega bem-sucedida no meio.
 
-Para voltar a receber, cadastre o endpoint de novo: salvar zera a contagem. Os
-eventos do período em que ele esteve fora não são reenviados. Para recuperar o
-estado, use a [API de imóveis](/versions/unstable/apis/property).
+Para voltar a receber, cadastre de novo o endpoint de imóveis, ou toque em
+**Religar** no endpoint de leads pausado. Os dois zeram a contagem. Os eventos do
+período em que ele esteve fora não são reenviados. Para recuperar o estado dos
+imóveis, use a [API de imóveis](/versions/unstable/apis/property).
 
 ## Quem recebe cada evento
 
@@ -205,8 +213,11 @@ estado, use a [API de imóveis](/versions/unstable/apis/property).
 
 - **Imóveis:** coloque um imóvel no site e tire em seguida. Chegam um
   `publication:create` e um `publication:delete`.
-- **Leads:** crie uma lead pela [API de leads](/versions/unstable/apis/lead). Ela
-  gera um `lead:create`, mas é uma lead de verdade: entra no CRM da conta e avisa o
+- **Leads:** use o botão **Enviar teste** do cadastro. Ele manda uma lead de teste
+  no formato escolhido e mostra a resposta do seu endpoint, sem criar lead nenhuma
+  e sem contar como falha (veja [Testar](/versions/unstable/webhooks/formatos#testar)).
+  Também dá para criar uma lead pela [API de leads](/versions/unstable/apis/lead):
+  ela gera o envio, mas é uma lead de verdade, que entra no CRM da conta e avisa o
   responsável por WhatsApp e e-mail. Com o
   [atendimento por IA](/versions/unstable/webhooks/ia) ligado, a lead da API não gera
-  o evento: teste com o serviço desligado.
+  o envio: teste pelo botão.

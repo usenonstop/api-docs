@@ -1,0 +1,169 @@
+import { Callout } from 'nextra/components'
+
+## Formatos de lead
+
+O webhook de leads sai, por padrão, no corpo [`lead:create`](/versions/unstable/webhooks/lead)
+da nonStop. Se o seu sistema já recebe leads de outro lugar num formato próprio, escolha esse
+formato no campo **Formato**, ao cadastrar o endpoint. A lead da nonStop passa a chegar do mesmo
+jeito que as outras, sem integração nova do seu lado.
+
+| Formato | O corpo | Para quem |
+| --- | --- | --- |
+| **nonStop (padrão)** | [`lead:create`](/versions/unstable/webhooks/lead) | Integrações feitas para a nonStop |
+| **Lais** | A Lead Creation API da Lastro | A Lais, IA de atendimento da Lastro |
+| **ZAP (Grupo OLX)** | O webhook de leads que o Grupo OLX manda aos CRMs | CRMs que já recebem as leads do ZAP, Viva Real e OLX |
+| **C2S** | A API de leads do C2S | O CRM C2S |
+
+O resto é igual para todos os formatos: um `POST` em JSON, com `Authorization: Bearer <token>`
+quando há token e `X-Nonstop-Signature` quando há secret. As regras de
+[entrega e falhas](/versions/unstable/webhooks/configuracao#entrega) também são as mesmas.
+
+<Callout type="info">
+  Os formatos de parceiro não têm o campo `event`. O endpoint cadastrado com eles recebe só leads.
+</Callout>
+
+### Lead que não cabe no formato
+
+Alguns parceiros exigem dados que nem toda lead tem. A Lais, por exemplo, só aceita lead com
+telefone brasileiro e com imóvel. A lead sem o que o formato exige **não é enviada** a esse
+endpoint, e isso não conta como falha dele. Ela chega ao corretor pela nonStop, como qualquer
+lead. Com o [atendimento por IA](/versions/unstable/webhooks/ia) ligado, ela vai na hora para o
+corretor.
+
+### Endereço do imóvel
+
+Os formatos de parceiro levam a rua, o bairro e a cidade do imóvel, mas nunca o número nem o
+complemento. No `lead:create`, esses dois só vão quando o imóvel permite (veja
+[Lead](/versions/unstable/webhooks/lead#propertyembed)).
+
+### Testar
+
+Ao lado de **Adicionar** e em cada endpoint da lista, o botão **Enviar teste** manda uma lead de
+teste no formato escolhido e mostra a resposta do seu endpoint e o corpo enviado. A lead de teste
+usa um imóvel fictício, de código `TESTE`, e tem como cliente o próprio dono da conta, com o nome,
+o e-mail e o WhatsApp do perfil. Nada entra no CRM, e o teste não conta como falha.
+
+<Callout type="warning">
+  Se o endpoint for de uma IA de atendimento, ela pode chamar no WhatsApp quem fez o teste.
+</Callout>
+
+## Lais
+
+Os campos da Lead Creation API, soltos na raiz do corpo:
+
+| Campo | Vem de | Obrigatório |
+| --- | --- | --- |
+| `name` | O nome do cliente. Sem nome, vai `Cliente` | sim |
+| `ddd` | O DDD do WhatsApp do cliente. Sem WhatsApp, o do telefone | sim |
+| `phone` | O mesmo número, sem o DDD | sim |
+| `formText` | A mensagem da lead. Sem mensagem, `Tenho interesse no imóvel <código>.` | sim |
+| `clientListingId` | `<slug do anunciante>#<código do imóvel>` | sim |
+| `email` | O e-mail do cliente, quando é um endereço válido | |
+| `link` | A página do imóvel na nonStop | |
+| `transactionType` | `buy` (venda) ou `rent` (locação) | |
+| `origin` | A origem da lead, na lista da Lastro: `GrupoZapLais`, `ImovelWebLais`, `CasaMineiraLais`, `ChavesNaMaoLais`, `SPImovelLais`, `FacebookAdsLais`, `GoogleAdsLais`, `PropWebsiteLais`, `PlacaLais` ou `WhatsAppLais`. Outra origem vai sem o campo | |
+| `utmSource`, `utmMedium`, `utmCampaign` | As UTMs do clique que trouxe a lead, quando há | |
+
+Lead sem telefone, com telefone de fora do Brasil ou sem imóvel não vai para a Lais. O
+`clientListingId` é o que liga a lead à nonStop: quando a Lais devolve o atendimento, a lead é
+achada por ele e pelo telefone.
+
+```json filename="corpo" copy
+{
+  "name": "Maria Souza",
+  "ddd": "11",
+  "phone": "999998888",
+  "formText": "Olá, quero visitar o apartamento.",
+  "clientListingId": "imobiliaria-exemplo#AB12C",
+  "email": "maria@example.com",
+  "link": "https://www.usenonstop.com/imoveis/imobiliaria-exemplo/AB12C",
+  "transactionType": "buy",
+  "origin": "GrupoZapLais"
+}
+```
+
+## ZAP (Grupo OLX)
+
+O corpo do webhook de leads do Grupo OLX, o que os CRMs já leem do ZAP, do Viva Real e da OLX:
+
+| Campo | Vem de |
+| --- | --- |
+| `leadOrigin` | Sempre `nonStop` |
+| `timestamp` | A data da lead, em ISO 8601 |
+| `originLeadId` | O `id` da lead na nonStop |
+| `originListingId` | O código do imóvel na nonStop |
+| `clientListingId` | O código interno do imóvel na imobiliária. Sem ele, o código na nonStop |
+| `name` | O nome do cliente |
+| `email` | O e-mail do cliente. Sem e-mail válido, `sem-email` |
+| `ddd`, `phone` | O DDD e o número, separados |
+| `phoneNumber` | O número com DDD, sem o 55. Número de fora do Brasil vai com o `+` |
+| `message` | A mensagem da lead |
+| `temperature` | Sempre vazio |
+| `transactionType` | `SELL` (venda) ou `RENT` (locação) |
+
+Lead sem imóvel não vai: o `clientListingId` é obrigatório. Campo sem dado vai como texto vazio,
+menos o `email`, que vai como `sem-email`.
+
+O Grupo OLX autentica com uma chave dele, que a nonStop não tem. O envio leva o token e a secret
+cadastrados no endpoint, então confirme que o seu CRM aceita um dos dois.
+
+```json filename="corpo" copy
+{
+  "leadOrigin": "nonStop",
+  "timestamp": "2026-12-21T18:00:00.000Z",
+  "originLeadId": "67d4e5f6a7b8c9d0e1f2a3b4",
+  "originListingId": "AB12C",
+  "clientListingId": "IMB-0042",
+  "name": "Maria Souza",
+  "email": "maria@example.com",
+  "ddd": "11",
+  "phone": "999998888",
+  "phoneNumber": "11999998888",
+  "message": "Olá, quero visitar o apartamento.",
+  "temperature": "",
+  "transactionType": "SELL"
+}
+```
+
+## C2S
+
+O corpo da API de leads do C2S, com tudo dentro de `data.attributes`. Cadastre o token da API do
+C2S no campo **Token** do endpoint: ele vai no `Authorization: Bearer`.
+
+| Campo | Vem de |
+| --- | --- |
+| `name` | O nome do cliente |
+| `email` | O e-mail do cliente, quando é um endereço válido |
+| `phone` | O WhatsApp do cliente, ou o telefone, com o código do país (`+5511…`) |
+| `prop_ref` | O código interno do imóvel na imobiliária. Sem ele, o código na nonStop. Sem imóvel, `Sem código` |
+| `description` | `<tipo> em <bairro>, <cidade>` |
+| `type_negotiation` | `Comprar` ou `Alugar` |
+| `city`, `neighbourhood` | A cidade e o bairro do imóvel |
+| `url` | A página do imóvel na nonStop |
+| `body` | A mensagem da lead |
+| `source` | `portal_zap`, `imovelweb` ou `chaves_na_mao`, para lead desses portais |
+| `external_id` | O `id` da lead na nonStop |
+
+Campo sem dado não vai.
+
+```json filename="corpo" copy
+{
+  "data": {
+    "type": "lead",
+    "attributes": {
+      "name": "Maria Souza",
+      "email": "maria@example.com",
+      "phone": "+5511999998888",
+      "prop_ref": "IMB-0042",
+      "description": "Apartamento em Pinheiros, São Paulo",
+      "type_negotiation": "Comprar",
+      "city": "São Paulo",
+      "neighbourhood": "Pinheiros",
+      "url": "https://www.usenonstop.com/imoveis/imobiliaria-exemplo/AB12C",
+      "body": "Olá, quero visitar o apartamento.",
+      "source": "portal_zap",
+      "external_id": "67d4e5f6a7b8c9d0e1f2a3b4"
+    }
+  }
+}
+```
