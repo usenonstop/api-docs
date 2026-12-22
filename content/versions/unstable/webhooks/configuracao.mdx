@@ -25,7 +25,9 @@ Preencha pelo menos um dos dois últimos. Veja **Autenticação** abaixo.
 
 Os webhooks de leads têm um quarto campo, **Formato**. Por padrão, o corpo é o
 `lead:create` da nonStop. Também dá para receber a lead no formato da Lais, do ZAP
-(Grupo OLX) ou do C2S. Veja [Formatos de lead](/versions/unstable/webhooks/formatos).
+(Grupo OLX) ou do C2S, ou montar o seu no **Personalizado**, a partir do exemplo do
+parceiro. E eles aceitam **Cabeçalhos próprios**, para o parceiro que pede uma chave num
+cabeçalho. Veja [Formatos de lead](/versions/unstable/webhooks/formatos).
 
 Dá para cadastrar mais de um endpoint por lista. Não dá para escolher eventos: cada
 endpoint recebe todos os da sua lista, e quem separa é o campo `event` do corpo. Nos
@@ -46,7 +48,9 @@ X-Nonstop-Signature: sha256=<HMAC-SHA256 do corpo com a secret cadastrada>
 ```
 
 O `Authorization` só vai quando há token cadastrado, e o `X-Nonstop-Signature` só
-quando há secret.
+quando há secret. O webhook de leads leva também os
+[cabeçalhos próprios](/versions/unstable/webhooks/formatos#cabecalhos-proprios) do endpoint,
+quando há.
 
 ## Autenticação
 
@@ -216,6 +220,7 @@ imóveis, use a [API de imóveis](/versions/unstable/apis/property).
 - **Leads:** use o botão **Enviar teste** do cadastro. Ele manda uma lead de teste
   no formato escolhido e mostra a resposta do seu endpoint, sem criar lead nenhuma
   e sem contar como falha (veja [Testar](/versions/unstable/webhooks/formatos#testar)).
+  O **Ver o corpo** mostra o JSON dessa lead de teste sem enviar nada.
   Também dá para criar uma lead pela [API de leads](/versions/unstable/apis/lead):
   ela gera o envio, mas é uma lead de verdade, que entra no CRM da conta e avisa o
   responsável por WhatsApp e e-mail. Com o

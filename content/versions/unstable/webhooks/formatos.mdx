@@ -5,7 +5,8 @@ import { Callout } from 'nextra/components'
 O webhook de leads sai, por padrão, no corpo [`lead:create`](/versions/unstable/webhooks/lead)
 da nonStop. Se o seu sistema já recebe leads de outro lugar num formato próprio, escolha esse
 formato no campo **Formato**, ao cadastrar o endpoint. A lead da nonStop passa a chegar do mesmo
-jeito que as outras, sem integração nova do seu lado.
+jeito que as outras, sem integração nova do seu lado. Se o formato não está na lista, monte o seu
+no [**Personalizado**](#personalizado), a partir do exemplo de JSON da documentação do parceiro.
 
 | Formato | O corpo | Para quem |
 | --- | --- | --- |
@@ -13,13 +14,16 @@ jeito que as outras, sem integração nova do seu lado.
 | **Lais** | A Lead Creation API da Lastro | A Lais, IA de atendimento da Lastro |
 | **ZAP (Grupo OLX)** | O webhook de leads que o Grupo OLX manda aos CRMs | CRMs que já recebem as leads do ZAP, Viva Real e OLX |
 | **C2S** | A API de leads do C2S | O CRM C2S |
+| **Personalizado** | O que você montar, campo a campo | Qualquer sistema que recebe lead em JSON |
 
 O resto é igual para todos os formatos: um `POST` em JSON, com `Authorization: Bearer <token>`
-quando há token e `X-Nonstop-Signature` quando há secret. As regras de
+quando há token, `X-Nonstop-Signature` quando há secret e os
+[cabeçalhos próprios](#cabecalhos-proprios) do endpoint, quando há. As regras de
 [entrega e falhas](/versions/unstable/webhooks/configuracao#entrega) também são as mesmas.
 
 <Callout type="info">
-  Os formatos de parceiro não têm o campo `event`. O endpoint cadastrado com eles recebe só leads.
+  Os formatos de parceiro e o personalizado não têm o campo `event`. O endpoint cadastrado com eles
+  recebe só leads.
 </Callout>
 
 ### Lead que não cabe no formato
@@ -40,12 +44,23 @@ complemento. No `lead:create`, esses dois só vão quando o imóvel permite (vej
 
 Ao lado de **Adicionar** e em cada endpoint da lista, o botão **Enviar teste** manda uma lead de
 teste no formato escolhido e mostra a resposta do seu endpoint e o corpo enviado. A lead de teste
-usa um imóvel fictício, de código `TESTE`, e tem como cliente o próprio dono da conta, com o nome,
-o e-mail e o WhatsApp do perfil. Nada entra no CRM, e o teste não conta como falha.
+usa um imóvel fictício, de código `TESTE`, e tem como cliente o próprio dono da conta: o nome é
+`Teste da nonStop`, e o e-mail e o WhatsApp são os do perfil. Nada entra no CRM, e o teste não
+conta como falha.
+
+O botão **Ver o corpo** mostra o JSON que sairia com essa mesma lead de teste, sem enviar nada.
+Use-o para conferir o formato antes de mandar o teste ao parceiro.
 
 <Callout type="warning">
   Se o endpoint for de uma IA de atendimento, ela pode chamar no WhatsApp quem fez o teste.
 </Callout>
+
+### Editar
+
+Cada endpoint de leads da lista tem o botão **Editar**: troca o formato, as linhas do
+personalizado e os cabeçalhos próprios sem cadastrar de novo. A URL, o token e a secret ficam; para
+trocar um deles, tire o endpoint e cadastre outra vez. Salvar zera a contagem de falhas seguidas,
+mas o endpoint pausado continua pausado até você clicar em **Religar**.
 
 ## Lais
 
@@ -167,3 +182,138 @@ Campo sem dado não vai.
   }
 }
 ```
+
+## Personalizado
+
+Para o sistema que não está na lista. Escolha **Personalizado** no campo **Formato**, cole o
+exemplo de JSON da documentação do parceiro e clique em **Montar tabela**. Cada campo do exemplo
+vira uma linha, e em cada uma você escolhe o que vai:
+
+- **um dado da nonStop**, da lista abaixo;
+- **um texto fixo**, que vai igual em toda lead. Ele pode levar dados da nonStop entre chaves
+  duplas, como `Tenho interesse no imóvel {{imovel.codigo}}.`;
+- **Não enviar**: o campo fica fora do corpo.
+
+A tabela já vem com uma sugestão pelo nome de cada campo: `name` ou `nome` recebe o nome do
+cliente, `phone` ou `celular` o telefone, no jeito do exemplo, e assim por diante. Campo que a
+nonStop não reconhece vem como **Não enviar**. Confira as sugestões antes de salvar.
+
+O exemplo pode ter comentários (`//` e `/* */`) e vírgula sobrando, como os de algumas
+documentações. Ele precisa começar por um objeto (`{`) e ter até 80 campos, até 8 níveis e listas
+de até 21 itens.
+
+### Ajustes de cada linha
+
+| Ajuste | O que faz |
+| --- | --- |
+| **Obrigatório** | Sem esse dado, a lead [não vai para o endpoint](#lead-que-não-cabe-no-formato) |
+| **Se vier vazio, usar** | Outro dado da nonStop ou um texto fixo, quando o primeiro vem vazio |
+| **Sem nenhum dado** | Tirar o campo (o padrão), mandar `""` ou mandar `null` |
+| **Tipo no JSON** | Texto, número ou verdadeiro/falso. Vem do exemplo: `0` no exemplo vira número |
+| **Trocar valores** | Para a origem e o negócio: troca o valor da nonStop pelo do parceiro, como `SELL` por `Comprar`. O valor sem troca vai como está |
+
+O dado que não vira número, num campo de número, conta como vazio. Num campo verdadeiro/falso,
+valem `true`, `1`, `sim` e `s` (e `false`, `0`, `não` e `n`). Na lista, o item que fica vazio sai,
+e os outros sobem uma posição.
+
+### Dados da nonStop
+
+| Na tela | No texto fixo | Exemplo |
+| --- | --- | --- |
+| Lead › Código da lead | `{{lead.id}}` | `67d4e5f6a7b8c9d0e1f2a3b4` |
+| Lead › Data e hora (ISO) | `{{lead.data}}` | `2026-12-21T18:00:00.000Z` |
+| Lead › Mensagem | `{{lead.mensagem}}` | `Olá, quero visitar o apartamento.` |
+| Lead › Origem | `{{lead.origem}}` | `ZAP`, `CHAVES_NA_MAO`, `CASA_MINEIRA`, `IMOVEL_WEB`, `SP_IMOVEL`, `INDICACAO`, `SITE`, `WHATSAPP`, `DATE_A_HOME`, `CRM`, `PLACA`, `GOOGLE`, `META`, `PARCERIA` ou `OUTROS` |
+| Lead › Negócio | `{{lead.negocio}}` | `SELL` (venda) ou `RENT` (locação) |
+| Cliente › Nome | `{{cliente.nome}}` | `Maria Souza` |
+| Cliente › E-mail | `{{cliente.email}}` | `maria@example.com`, só quando é um endereço válido |
+| Cliente › Telefone com +55 | `{{cliente.telefone}}` | `+5511999998888`. O WhatsApp do cliente, ou o telefone. Número de fora do Brasil vai com o código do país dele |
+| Cliente › Telefone com 55, sem + | `{{cliente.telefoneComPais}}` | `5511999998888` |
+| Cliente › Telefone com DDD | `{{cliente.telefoneNacional}}` | `11999998888`, só número do Brasil |
+| Cliente › DDD | `{{cliente.ddd}}` | `11`, só número do Brasil |
+| Cliente › Telefone sem DDD | `{{cliente.telefoneSemDdd}}` | `999998888`, só número do Brasil |
+| Imóvel › Código na nonStop | `{{imovel.codigo}}` | `AB12C` |
+| Imóvel › Referência (conta#código) | `{{imovel.referencia}}` | `imobiliaria-exemplo#AB12C` |
+| Imóvel › Código interno da imobiliária | `{{imovel.codigoInterno}}` | `IMB-0042` |
+| Imóvel › Link do anúncio | `{{imovel.link}}` | `https://www.usenonstop.com/imoveis/imobiliaria-exemplo/AB12C` |
+| Imóvel › Tipo | `{{imovel.tipo}}` | `Apartamento` |
+| Imóvel › Rua, Bairro, Cidade, Estado (UF) | `{{imovel.rua}}`, `{{imovel.bairro}}`, `{{imovel.cidade}}`, `{{imovel.estado}}` | `Rua Exemplo`, `Pinheiros`, `São Paulo`, `SP` |
+| Corretor › Nome | `{{corretor.nome}}` | O nome de quem recebeu a lead, como aparece na nonStop |
+| Corretor › E-mail profissional | `{{corretor.email}}` | `contato@exemplo.com.br`. Sem e-mail profissional no perfil, vai vazio |
+| Corretor › WhatsApp com +55 | `{{corretor.whatsapp}}` | `+5511988887777` |
+| Corretor › Conta na nonStop | `{{corretor.conta}}` | `imobiliaria-exemplo` |
+| Campanha › utm_source, utm_medium, utm_campaign, utm_term, utm_content | `{{campanha.utmSource}}`, `{{campanha.utmMedium}}`, `{{campanha.utmCampaign}}`, `{{campanha.utmTerm}}`, `{{campanha.utmContent}}` | As UTMs do clique que trouxe a lead |
+| Campanha › gclid (Google Ads), fbclid (Meta) | `{{campanha.gclid}}`, `{{campanha.fbclid}}` | Os códigos de clique dos anúncios |
+| Campanha › Página de entrada | `{{campanha.paginaDeEntrada}}` | A primeira página que o cliente abriu |
+
+Como nos outros formatos, o endereço nunca leva o número nem o complemento, e o que a lead não
+tem vem vazio: lead sem imóvel não tem os dados do imóvel, e lead que não veio de anúncio não tem
+os da campanha.
+
+### Exemplo
+
+O exemplo do parceiro:
+
+```json filename="exemplo do parceiro" copy
+{
+  "lead": {
+    "nome": "Fulano",
+    "celular": "5511999999999",
+    "email": "fulano@email.com"
+  },
+  "imovel": { "codigo": "AP001", "link": "https://exemplo.com/imovel/1" },
+  "origem": "portal",
+  "mensagem": "Tenho interesse",
+  "pontuacao": 0,
+  "tags": ["nonstop"]
+}
+```
+
+A tabela que sai dele, com dois ajustes: a origem `ZAP` trocada por `portal_zap`, e o item da
+lista `tags` com o texto fixo `nonstop`.
+
+| Campo | O que vai |
+| --- | --- |
+| `lead › nome` | Cliente › Nome |
+| `lead › celular` | Cliente › Telefone com 55, sem + |
+| `lead › email` | Cliente › E-mail |
+| `imovel › codigo` | Imóvel › Código interno da imobiliária. Se vier vazio, o Código na nonStop |
+| `imovel › link` | Imóvel › Link do anúncio |
+| `origem` | Lead › Origem, trocando `ZAP` por `portal_zap` |
+| `mensagem` | Lead › Mensagem |
+| `pontuacao` | Não enviar |
+| `tags › [0]` | Texto fixo `nonstop` |
+
+O corpo de uma lead do ZAP:
+
+```json filename="corpo" copy
+{
+  "lead": {
+    "nome": "Maria Souza",
+    "celular": "5511999998888",
+    "email": "maria@example.com"
+  },
+  "imovel": {
+    "codigo": "IMB-0042",
+    "link": "https://www.usenonstop.com/imoveis/imobiliaria-exemplo/AB12C"
+  },
+  "origem": "portal_zap",
+  "mensagem": "Olá, quero visitar o apartamento.",
+  "tags": ["nonstop"]
+}
+```
+
+## Cabeçalhos próprios [#cabecalhos-proprios]
+
+Para o parceiro que pede uma chave num cabeçalho, como `X-Api-Key`. Em **Cabeçalhos próprios**,
+no cadastro ou no **Editar** do endpoint, cadastre o nome e o valor. Eles valem para qualquer
+formato de lead, vão em todo envio e também no reenvio da fila.
+
+- Até 10 por endpoint. O nome aceita letras, números e `-`; o valor não pode ter quebra de linha.
+- Depois de salvo, o valor não aparece mais na tela. Para trocar, use **Editar** e **Trocar**.
+- O `Authorization` só pode ser cadastrado no endpoint sem token. Com token, ele vai como
+  `Bearer <token>`.
+- Estes ficam com a nonStop e não podem ser cadastrados: `Content-Type`, `Content-Length`,
+  `Content-Encoding`, `Transfer-Encoding`, `Host`, `Connection`, `Keep-Alive`, `Proxy-Connection`,
+  `Proxy-Authorization`, `Upgrade`, `TE`, `Trailer`, `Expect`, `User-Agent` e
+  `X-Nonstop-Signature`.
