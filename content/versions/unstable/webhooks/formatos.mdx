@@ -45,8 +45,11 @@ complemento. No `lead:create`, esses dois só vão quando o imóvel permite (vej
 Ao lado de **Adicionar** e em cada endpoint da lista, o botão **Enviar teste** manda uma lead de
 teste no formato escolhido e mostra a resposta do seu endpoint e o corpo enviado. A lead de teste
 usa um imóvel fictício, de código `TESTE`, e tem como cliente o próprio dono da conta: o nome é
-`Teste da nonStop`, e o e-mail e o WhatsApp são os do perfil. Nada entra no CRM, e o teste não
-conta como falha.
+`Teste da nonStop`, e o e-mail e o WhatsApp são os do perfil. Ela leva também os dados que só
+alguns portais mandam, com valores de exemplo: o CPF `123.456.789-09`, a temperatura `Alta`, o
+canal `CONTACT_FORM` e o código no portal `teste-nonstop`. Nada entra no CRM, e o teste não conta
+como falha. O teste de um endpoint já cadastrado entra no
+[histórico de envios](/versions/unstable/webhooks/configuracao#historico-de-envios) dele.
 
 O botão **Ver o corpo** mostra o JSON que sairia com essa mesma lead de teste, sem enviar nada.
 Use-o para conferir o formato antes de mandar o teste ao parceiro.
@@ -58,7 +61,8 @@ Use-o para conferir o formato antes de mandar o teste ao parceiro.
 ### Editar
 
 Cada endpoint de leads da lista tem o botão **Editar**: troca o formato, as linhas do
-personalizado e os cabeçalhos próprios sem cadastrar de novo. A URL, o token e a secret ficam; para
+personalizado, os cabeçalhos próprios e, na imobiliária, o que o endpoint recebe (CRM, IA de
+atendimento ou Automático), sem cadastrar de novo. A URL, o token e a secret ficam; para
 trocar um deles, tire o endpoint e cadastre outra vez. Salvar zera a contagem de falhas seguidas,
 mas o endpoint pausado continua pausado até você clicar em **Religar**.
 
@@ -113,7 +117,7 @@ O corpo do webhook de leads do Grupo OLX, o que os CRMs já leem do ZAP, do Viva
 | `ddd`, `phone` | O DDD e o número, separados |
 | `phoneNumber` | O número com DDD, sem o 55. Número de fora do Brasil vai com o `+` |
 | `message` | A mensagem da lead |
-| `temperature` | Sempre vazio |
+| `temperature` | A temperatura que o Grupo OLX deu à lead (`Baixa`, `Média` ou `Alta`), quando ela veio de lá com uma. Nas outras, vazio |
 | `transactionType` | `SELL` (venda) ou `RENT` (locação) |
 
 Lead sem imóvel não vai: o `clientListingId` é obrigatório. Campo sem dado vai como texto vazio,
@@ -195,7 +199,8 @@ vira uma linha, e em cada uma você escolhe o que vai:
 - **Não enviar**: o campo fica fora do corpo.
 
 A tabela já vem com uma sugestão pelo nome de cada campo: `name` ou `nome` recebe o nome do
-cliente, `phone` ou `celular` o telefone, no jeito do exemplo, e assim por diante. Campo que a
+cliente, `phone` ou `celular` o telefone, no jeito do exemplo, `cpf` o CPF, `temperature` a
+temperatura e `leadType` o canal, e assim por diante. Campo que a
 nonStop não reconhece vem como **Não enviar**. Confira as sugestões antes de salvar.
 
 O exemplo pode ter comentários (`//` e `/* */`) e vírgula sobrando, como os de algumas
@@ -210,7 +215,7 @@ de até 21 itens.
 | **Se vier vazio, usar** | Outro dado da nonStop ou um texto fixo, quando o primeiro vem vazio |
 | **Sem nenhum dado** | Tirar o campo (o padrão), mandar `""` ou mandar `null` |
 | **Tipo no JSON** | Texto, número ou verdadeiro/falso. Vem do exemplo: `0` no exemplo vira número |
-| **Trocar valores** | Para a origem e o negócio: troca o valor da nonStop pelo do parceiro, como `SELL` por `Comprar`. O valor sem troca vai como está |
+| **Trocar valores** | Para a origem, o negócio, a temperatura e o canal: troca o valor da nonStop pelo do parceiro, como `SELL` por `Comprar`. O valor sem troca vai como está |
 
 O dado que não vira número, num campo de número, conta como vazio. Num campo verdadeiro/falso,
 valem `true`, `1`, `sim` e `s` (e `false`, `0`, `não` e `n`). Na lista, o item que fica vazio sai,
@@ -225,6 +230,9 @@ e os outros sobem uma posição.
 | Lead › Mensagem | `{{lead.mensagem}}` | `Olá, quero visitar o apartamento.` |
 | Lead › Origem | `{{lead.origem}}` | `ZAP`, `CHAVES_NA_MAO`, `CASA_MINEIRA`, `IMOVEL_WEB`, `SP_IMOVEL`, `INDICACAO`, `SITE`, `WHATSAPP`, `DATE_A_HOME`, `CRM`, `PLACA`, `GOOGLE`, `META`, `PARCERIA` ou `OUTROS` |
 | Lead › Negócio | `{{lead.negocio}}` | `SELL` (venda) ou `RENT` (locação) |
+| Lead › Código da lead no portal (ZAP) | `{{lead.codigoNoPortal}}` | `59ee0fc6e4b043e1b2a6d863`. Só na lead do Grupo OLX |
+| Lead › Temperatura no portal (ZAP) | `{{lead.temperatura}}` | `Baixa`, `Média` ou `Alta`. Só na lead do Grupo OLX que veio com ela |
+| Lead › Canal no portal (ZAP) | `{{lead.canal}}` | `CONTACT_FORM` (formulário), `CONTACT_CHAT` (chat), `CLICK_WHATSAPP` (WhatsApp), `PHONE_VIEW` (telefone), `CLICK_SCHEDULE` (agendamento), `VISIT_REQUEST` (pedido de visita) ou `LEAD_FINANCING` (simulação de financiamento). Só na lead do Grupo OLX |
 | Cliente › Nome | `{{cliente.nome}}` | `Maria Souza` |
 | Cliente › E-mail | `{{cliente.email}}` | `maria@example.com`, só quando é um endereço válido |
 | Cliente › Telefone com +55 | `{{cliente.telefone}}` | `+5511999998888`. O WhatsApp do cliente, ou o telefone. Número de fora do Brasil vai com o código do país dele |
@@ -232,6 +240,7 @@ e os outros sobem uma posição.
 | Cliente › Telefone com DDD | `{{cliente.telefoneNacional}}` | `11999998888`, só número do Brasil |
 | Cliente › DDD | `{{cliente.ddd}}` | `11`, só número do Brasil |
 | Cliente › Telefone sem DDD | `{{cliente.telefoneSemDdd}}` | `999998888`, só número do Brasil |
+| Cliente › CPF (quando o portal manda) | `{{cliente.cpf}}` | `123.456.789-09`, com a máscara. Só quando o portal mandou um CPF válido (o Imovelweb manda às vezes). Vai só onde você o puser: nunca no `lead:create` nem nos formatos de parceiro |
 | Imóvel › Código na nonStop | `{{imovel.codigo}}` | `AB12C` |
 | Imóvel › Referência (conta#código) | `{{imovel.referencia}}` | `imobiliaria-exemplo#AB12C` |
 | Imóvel › Código interno da imobiliária | `{{imovel.codigoInterno}}` | `IMB-0042` |
@@ -247,8 +256,9 @@ e os outros sobem uma posição.
 | Campanha › Página de entrada | `{{campanha.paginaDeEntrada}}` | A primeira página que o cliente abriu |
 
 Como nos outros formatos, o endereço nunca leva o número nem o complemento, e o que a lead não
-tem vem vazio: lead sem imóvel não tem os dados do imóvel, e lead que não veio de anúncio não tem
-os da campanha.
+tem vem vazio: lead sem imóvel não tem os dados do imóvel, lead que não veio de anúncio não tem
+os da campanha, e só a lead do portal que manda tem a temperatura, o canal, o código no portal e
+o CPF.
 
 ### Exemplo
 

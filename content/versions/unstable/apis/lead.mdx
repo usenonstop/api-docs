@@ -90,7 +90,7 @@ Nem todo atendimento chega a um anúncio: o cliente pede para falar com uma pess
 
 Para a IA do [atendimento por IA](/versions/unstable/webhooks/ia). Ela devolve por esta mesma rota a lead que recebeu, já atendida: basta mandar no `originLeadId` o `lead.id` que chegou no envio [`lead:create`](/versions/unstable/webhooks/lead). A lead de quem falou com a IA sem ter passado por um envio, como quem chamou o número da imobiliária direto, vai sem o campo e é criada como qualquer outra.
 
-- **A lead não é criada de novo.** A lead original vai para o corretor que já era dela, sem passar pelo rodízio e com a origem do portal preservada. O `message` (o resumo do atendimento) vira a mensagem da lead, com o texto original do portal logo abaixo. O aviso de WhatsApp e e-mail sai marcado como atendido pela IA, e os webhooks de leads não recebem a lead de novo.
+- **A lead não é criada de novo.** A lead original vai para o corretor que já era dela, sem passar pelo rodízio e com a origem do portal preservada. O `message` (o resumo do atendimento) vira a mensagem da lead, com o texto original do portal logo abaixo. O aviso de WhatsApp e e-mail sai marcado como atendido pela IA. O endpoint da IA não recebe a lead de novo; o webhook de leads de CRM (**Recebe: CRM**) a recebe agora, que ela entrou.
 - **Outro imóvel:** se o `listingId` é de outro imóvel, porque o cliente quer visitar um imóvel que a IA recomendou, a lead original continua no imóvel dela e nasce uma lead do outro imóvel, para o **mesmo corretor**. Nome, telefone, WhatsApp e e-mail que vierem `null` são copiados da lead original. Com `listingId: null`, ou com o imóvel da própria lead, só a lead original é devolvida.
 - **Depois do prazo:** se a lead já tinha ido para o corretor sem resumo, porque a IA passou do prazo de 6 horas, porque a entrega à IA falhou ou porque o serviço foi desligado, o resumo entra na lead e o corretor é avisado de novo, uma vez.
 - **Pode reenviar:** a mesma chamada repetida responde `200` e não cria nem avisa nada de novo. Vale o primeiro resumo.
@@ -123,7 +123,7 @@ Com outro imóvel, a mensagem termina em `; lead do outro imóvel criada para o 
 ## /unstable/leads/devolver
 **Method: POST**
 
-Rota da IA do [atendimento por IA](/versions/unstable/webhooks/ia): devolve a lead que a IA recebeu, já atendida, sem criar outra lead e sem passar pelo rodízio de novo. Os webhooks de leads não recebem a lead de novo. O [`/leads/criar` com `originLeadId`](#lead-que-volta-da-ia) faz o mesmo e ainda aceita outro imóvel; as duas rotas valem.
+Rota da IA do [atendimento por IA](/versions/unstable/webhooks/ia): devolve a lead que a IA recebeu, já atendida, sem criar outra lead e sem passar pelo rodízio de novo. O endpoint da IA não recebe a lead de novo (o de CRM a recebe agora). O [`/leads/criar` com `originLeadId`](#lead-que-volta-da-ia) faz o mesmo e ainda aceita outro imóvel; as duas rotas valem.
 
 Use o token da API da imobiliária que ligou o serviço. Lead de outra imobiliária responde `404`, como lead inexistente.
 

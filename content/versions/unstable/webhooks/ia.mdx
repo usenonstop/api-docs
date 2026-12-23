@@ -11,18 +11,31 @@ da nonStop são três passos:
 
 1. **O endpoint:** a imobiliária cadastra a URL da IA, o token e a secret em
    **Configurações → Webhooks → Webhooks de leads**, como qualquer
-   [webhook](/versions/unstable/webhooks/configuracao).
+   [webhook](/versions/unstable/webhooks/configuracao), com **Recebe: IA de atendimento**
+   (ou **Automático**, o padrão).
 2. **A imobiliária liga o serviço:** **Configurações → Imobiliária → Atendimento por IA**.
    No mesmo bloco ela decide pelas leads que ficam com a conta dela.
 3. **Cada corretor decide pelas próprias leads:** **Configurações → Notificações →
    Atendimento por IA**.
 
 <Callout type="info">
-  Com o serviço ligado, os webhooks de leads da imobiliária recebem **só** as leads que vão
-  para a IA. Nenhuma outra lead da conta chega a eles: nem a de corretor com a IA desligada,
-  nem a que a própria IA cria pela [API de leads](/versions/unstable/apis/lead), nem a que
-  ela devolve.
+  Com o serviço ligado, o endpoint da IA recebe **só** as leads que vão para a IA. Nenhuma
+  outra lead da conta chega a ele: nem a de corretor com a IA desligada, nem a que a própria
+  IA cria pela [API de leads](/versions/unstable/apis/lead), nem a que ela devolve.
 </Callout>
+
+### CRM e IA na mesma conta
+
+Para um CRM receber todas as leads da imobiliária ao lado da IA, cadastre o endpoint dele com
+**Recebe: CRM**. Ele recebe cada lead quando ela entra na nonStop: a que vai direto para o
+corretor, a que a IA devolve ou cria pela API e a que passa do [prazo](#prazo). Nunca a que
+ainda está com a IA.
+
+| Recebe | Com o serviço ligado | Com o serviço desligado |
+| --- | --- | --- |
+| **IA de atendimento** | Só as leads que vão para a IA | Nada |
+| **CRM** | Todas, quando entram na nonStop | Todas |
+| **Automático** | Só as leads que vão para a IA | Todas |
 
 ## O que a IA recebe
 
@@ -59,8 +72,8 @@ Authorization: Bearer <token da API da imobiliária>
 ```
 
 A lead vai para o **mesmo corretor**, sem rodízio novo e com a origem do portal preservada. Ela
-entra no CRM dele, e o aviso de WhatsApp e e-mail sai marcado como atendido pela IA. Os webhooks
-de leads não recebem a lead de novo. O resumo vira a mensagem da lead, com o texto original do
+entra no CRM dele, e o aviso de WhatsApp e e-mail sai marcado como atendido pela IA. O endpoint
+da IA não recebe a lead de novo; o de CRM a recebe agora, que ela entrou. O resumo vira a mensagem da lead, com o texto original do
 portal logo abaixo.
 
 - **Outro imóvel:** se o cliente quer visitar um imóvel que a IA recomendou, mande o `listingId`
@@ -97,5 +110,9 @@ agora como atendida pela IA.
 Nos dois casos, se a IA devolver a lead depois, a resposta é `200`, o resumo entra na lead e o
 corretor é avisado de novo, uma vez. Devolução repetida não avisa ninguém.
 
-Com mais de um webhook de leads cadastrado, a lead vai para todos, e fica com a IA se pelo menos
-um aceitar.
+Com mais de um endpoint da IA, a lead vai para todos eles, e fica com a IA se pelo menos um
+aceitar. O de CRM não conta.
+
+O [histórico de envios](/versions/unstable/webhooks/configuracao#historico-de-envios) do endpoint
+mostra cada lead enviada à IA e a resposta dela. A lead da IA não tem **Reenviar**: ela já seguiu
+para o corretor, ou ainda está com a IA.

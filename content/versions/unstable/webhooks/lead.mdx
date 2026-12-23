@@ -1,7 +1,7 @@
 ## Webhooks
 Disponibilizamos os seguintes webhooks para leads. Se o corretor fizer parte de uma imobiliária os leads recebidos por ele ativarão os webhooks cadastrados no perfil da imobiliária apenas. Cadastro, autenticação e regras de entrega estão em [Configuração](/versions/unstable/webhooks/configuracao).
 
-Com o [atendimento por IA](/versions/unstable/webhooks/ia) ligado na imobiliária, estes webhooks são o endpoint da IA: recebem só as leads que vão para ela.
+Na imobiliária, cada webhook de leads diz o que **recebe**: **CRM** (todas as leads, quando entram na nonStop), **IA de atendimento** (só as que vão para a IA) ou **Automático**, o padrão (todas, e só as da IA com o [atendimento por IA](/versions/unstable/webhooks/ia) ligado).
 
 O corpo abaixo é o formato padrão. Para receber a lead no formato da Lais, do ZAP (Grupo OLX) ou do C2S, veja [Formatos de lead](/versions/unstable/webhooks/formatos).
 
@@ -31,6 +31,8 @@ export interface Lead {
   client: Client;
   transactionType: "RENT" | "SELL";
   message: string | null;
+  // O que o portal manda da lead além do contato. Só vem quando ele mandou.
+  portal?: LeadPortal;
   // `true` = digitada por alguém no CRM ou em /leads; `false` = chegou de fora
   // (portal, API de leads, formulário da Meta).
   manual: boolean;
@@ -47,6 +49,30 @@ export interface Client {
   whatsapp: string | null;
 }
 ```
+
+O CPF que alguns portais mandam (o Imovelweb, às vezes) fica guardado na lead, mas **não vai** no `lead:create`. Ele só sai onde a imobiliária o põe, no formato [Personalizado](/versions/unstable/webhooks/formatos#dados-da-nonstop) (`{{cliente.cpf}}`).
+
+## LeadPortal
+``` ts filename="type.d.ts" copy
+// Hoje, só a lead do Grupo OLX (ZAP, Viva Real e OLX) traz esses dados.
+// O campo que o portal não mandou não vem.
+export interface LeadPortal {
+  leadId?: string | null; // o código da lead no portal (o originLeadId do Grupo OLX)
+  temperature?: string | null; // "Baixa", "Média" ou "Alta"
+  channel?: LeadPortalChannel | string | null; // por onde o cliente chamou
+}
+
+type LeadPortalChannel =
+  | "CONTACT_FORM" // formulário
+  | "CONTACT_CHAT" // chat
+  | "CLICK_WHATSAPP" // WhatsApp
+  | "PHONE_VIEW" // viu o telefone
+  | "CLICK_SCHEDULE" // agendamento
+  | "VISIT_REQUEST" // pedido de visita
+  | "LEAD_FINANCING"; // simulação de financiamento
+```
+
+O `channel` vem como o portal mandou: um canal novo do Grupo OLX chega com o nome dele, mesmo fora da lista.
 
 ## PropertyEmbed
 ``` ts filename="type.d.ts" copy

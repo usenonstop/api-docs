@@ -29,6 +29,12 @@ Os webhooks de leads têm um quarto campo, **Formato**. Por padrão, o corpo é 
 parceiro. E eles aceitam **Cabeçalhos próprios**, para o parceiro que pede uma chave num
 cabeçalho. Veja [Formatos de lead](/versions/unstable/webhooks/formatos).
 
+Na conta da imobiliária, o webhook de leads tem também o campo **Recebe**: **CRM** (todas as
+leads, quando entram na nonStop), **IA de atendimento** (só as leads que vão para a IA) ou
+**Automático**, o padrão (todas, e só as da IA com o atendimento por IA ligado). É assim que a
+imobiliária tem um CRM e uma IA na mesma conta. Veja
+[Atendimento por IA](/versions/unstable/webhooks/ia).
+
 Dá para cadastrar mais de um endpoint por lista. Não dá para escolher eventos: cada
 endpoint recebe todos os da sua lista, e quem separa é o campo `event` do corpo. Nos
 formatos de parceiro não há `event`: ali só chegam leads.
@@ -159,6 +165,30 @@ export async function POST(request: Request) {
 - **Falhou** (status fora de `2xx`, timeout ou erro de conexão)? O evento entra numa
   fila e é reenviado a cada 5 minutos, até 3 vezes. Depois disso, é descartado.
 
+### Histórico de envios [#historico-de-envios]
+
+Cada webhook de leads tem o **Histórico de envios**: cada lead que foi (ou deixou de ir) para o
+endpoint nos últimos **30 dias**, da mais nova para a mais velha, com o cliente, a origem, o
+código do imóvel e o resultado:
+
+| Resultado | Quando |
+| --- | --- |
+| **Entregue** | O endpoint respondeu `2xx`, na hora ou num reenvio da fila |
+| **Falhou, tentando de novo** | Falhou e está na fila de reenvio. A linha muda a cada tentativa |
+| **Falhou** | Falhou de vez: na última tentativa da fila, na recusa de segurança ou na entrega à IA |
+| **Não coube no formato** | Faltou um dado que o formato exige, e a lead não foi (a linha diz qual) |
+| **Endpoint pausado** | O endpoint estava pausado depois de 3 falhas seguidas |
+
+Cada linha mostra também o código HTTP, o começo da resposta do endpoint (até 300 caracteres) e
+quantas tentativas houve. O **Enviar teste** de um endpoint cadastrado entra como **Teste**. O
+corpo enviado não fica guardado.
+
+O **Reenviar** de uma linha manda a lead de novo, com o corpo montado na hora, no formato de hoje
+do endpoint: serve para a lead que falhou, que não coube antes de você ajustar o formato ou que o
+seu sistema perdeu. Ele sai como o teste: não conta como falha, não avisa por e-mail e não entra
+na fila. O resultado vira uma linha nova, **Reenvio**. Não dá para reenviar a lead que foi para a
+IA, a que ainda está na fila de reenvio, nem a que saiu da conta.
+
 ### Repetição e ordem
 
 O mesmo evento pode chegar mais de uma vez: basta você processar e responder depois
@@ -201,9 +231,9 @@ imóveis, use a [API de imóveis](/versions/unstable/apis/property).
   ignore.
 - **`lead:create`**: a conta responsável pela lead. Se ela for de corretor vinculado
   a uma imobiliária, o evento vai **só** para os webhooks da imobiliária, e o
-  `userSlug` diz qual corretor recebeu. Com o
-  [atendimento por IA](/versions/unstable/webhooks/ia) ligado, os webhooks de leads
-  da imobiliária recebem só as leads que vão para a IA.
+  `userSlug` diz qual corretor recebeu. Na imobiliária, cada webhook de leads recebe
+  conforme o campo **Recebe**: o de CRM recebe todas as leads, e o da IA, só as que vão
+  para o [atendimento por IA](/versions/unstable/webhooks/ia).
 
 <Callout type="info">
   **Um endpoint para vários clientes.** Se você integra mais de uma conta, pode
@@ -224,5 +254,5 @@ imóveis, use a [API de imóveis](/versions/unstable/apis/property).
   Também dá para criar uma lead pela [API de leads](/versions/unstable/apis/lead):
   ela gera o envio, mas é uma lead de verdade, que entra no CRM da conta e avisa o
   responsável por WhatsApp e e-mail. Com o
-  [atendimento por IA](/versions/unstable/webhooks/ia) ligado, a lead da API não gera
-  o envio: teste pelo botão.
+  [atendimento por IA](/versions/unstable/webhooks/ia) ligado, a lead da API não vai
+  para o endpoint da IA (o de CRM a recebe): teste a IA pelo botão.
