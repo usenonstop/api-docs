@@ -3,8 +3,10 @@ Disponibilizamos os seguintes webhooks para gerenciamento do site do corretor. C
 autenticação e regras de entrega estão em [Configuração](/versions/unstable/webhooks/configuracao).
 
 ``` ts filename="type.d.ts" copy
-//é enviado toda vez que o corretor adiciona um imóvel ao seu site, e quando o imóvel volta
-//ao site depois de uma espera (veja abaixo)
+//é enviado toda vez que um imóvel entra no site do corretor, e quando o imóvel volta ao site
+//depois de uma espera (veja abaixo).
+//quando quem publica é uma regra automática (como a "Publicar gestões novas", da imobiliária,
+//ou a automação de uma coleção), ele chega alguns minutos depois
 interface CreatePublicationWebhook {
   event: "publication:create";
   userSlug: string;
@@ -12,7 +14,8 @@ interface CreatePublicationWebhook {
 }
 
 //é enviado toda vez que o corretor remove um imóvel de seu site, e quando o imóvel torna-se
-//indisponível para ele ou entra em espera (veja abaixo).
+//indisponível para ele (inclusive porque o gestor trocou de imobiliária) ou entra em espera
+//(veja abaixo).
 //pode chegar para um imóvel que você nunca recebeu: nesse caso, ignore
 interface DeletePublicationWebhook {
   event: "publication:delete";
@@ -24,9 +27,8 @@ interface DeletePublicationWebhook {
 
 //é enviado toda vez que um imóvel PUBLICADO NO SITE DO CORRETOR é atualizado.
 //imóvel que ele anuncia só em portal não gera este evento.
-//se você ainda não tem o imóvel, cadastre-o: o que entra no site por uma regra automática
-//(como a "Publicar gestões novas", da imobiliária) não gera o publication:create, e o
-//primeiro evento dele é este
+//se você ainda não tem o imóvel, cadastre-o: este evento pode chegar antes do
+//publication:create
 interface UpdatePropertyWebhook {
   event: "property:update";
   property: Property;
@@ -70,6 +72,10 @@ não mostra imóvel em negociação, esconda-o pelo `transactionStatus`. Confira
 
 - **A aprovação da imobiliária passou a gerar evento.** Antes, o imóvel que ficava aguardando a
   aprovação saía do site sem nenhum aviso.
+- **O imóvel publicado por uma regra automática passou a gerar `publication:create`.** Antes, o
+  primeiro evento dele era o `property:update` da primeira edição.
+- **A troca de imobiliária do gestor passou a gerar `publication:delete`** no site que deixa de
+  anunciar o imóvel por causa dela.
 - **O `property:update` deixou de chegar durante a espera**, menos na negociação.
 - **O `property:update` passou a chegar também quando muda só** `rooms`, `suites`, `fees`,
   `classification`, `directFromDeveloper` ou `privateId`.
@@ -82,7 +88,9 @@ usava estes webhooks, acerte uma vez o que ficou para trás:
    passadas (`availableFor=VENDA` e `availableFor=LOCACAO`). O imóvel que está no seu site e não
    vem em nenhuma delas saiu da seleção ou está em espera. Tire-o do ar, a não ser que ele esteja
    só em negociação e o seu site mostre esses imóveis.
-2. Releia a ficha dos que continuam, em
+2. Cadastre o que vem no catálogo e ainda não está no seu site: são os imóveis que entraram por
+   regra automática antes desta data.
+3. Leia a ficha de todos eles em
    [/unstable/imoveis/[id]](/versions/unstable/apis/property#ficha). Ela traz os mesmos campos do
    evento.
 
