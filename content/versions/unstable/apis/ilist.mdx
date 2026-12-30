@@ -1,0 +1,273 @@
+import { Callout } from 'nextra/components'
+
+## /unstable/ilist/todos
+**Method: <span style={{color: "green"}}>GET</span>**
+
+Essa rota retorna a aba **iList** de [Minha imobiliária](https://www.usenonstop.com/home?aba=ilist):
+a situação de cada imóvel na sincronização com o iList, o motivo, o código do imóvel na nonStop
+e o código do anúncio no iList. Ela diz também por que uma gestão saiu da nonStop: vendida,
+alugada, indisponível, em negociação ou com o contrato vencido.
+
+Pode ser utilizada no painel, no CRM ou no aplicativo da própria imobiliária, inclusive nos
+criados com [ferramentas de IA](#aplicativos-criados-com-ia).
+
+A rota é das imobiliárias da RE/MAX e usa o [token](/first#token) da conta da imobiliária. O
+token de um corretor responde `403`.
+
+Ela não recebe Query Strings e não tem paginação: cada chamada traz a imobiliária inteira.
+
+``` ts filename="types.ts" copy
+interface IlistReport {
+  // quando esta resposta foi montada
+  generatedAt: string;
+  // a imobiliária está com a sincronização das gestões ligada
+  syncEnabled: boolean;
+  // a última vez que a sincronização atualizou algum imóvel
+  lastSyncAt: string | null;
+  // alguma das listas passou de 3.000 imóveis e veio só com os
+  // alterados por último
+  truncated: boolean;
+  // os imóveis da aba iList
+  properties: IlistProperty[];
+  // as gestões que saíram da nonStop e não estão na aba
+  exited: IlistExitedProperty[];
+}
+
+interface IlistProperty {
+  id: string;
+  // o código do imóvel na nonStop
+  base36Id: string;
+  // o código do anúncio no iList
+  ilistCode: string | null;
+  // com número e complemento, menos o que está oculto no imóvel
+  address: string;
+  // o gestor principal: um corretor ("Rede Imobiliária | Corretor") ou
+  // a própria imobiliária ("Rede Imobiliária")
+  agent: { id: string; name: string };
+  // a página do imóvel na nonStop
+  url: string;
+  // o fim do contrato de gestão
+  managementEndsAt: string | null;
+  status: IlistStatus;
+  // o nome da situação, como aparece na aba
+  statusLabel: string;
+  // desde quando está nessa situação
+  statusSince: string | null;
+  // o motivo, como aparece na coluna Detalhes
+  details: string | null;
+  // a situação do anúncio no próprio iList, e quando ela foi conferida
+  ilistStatus: string | null;
+  ilistCheckedAt: string | null;
+  exitReason: ExitReason | null;
+  exitReasonLabel: string | null;
+}
+
+interface IlistExitedProperty {
+  id: string;
+  base36Id: string;
+  ilistCode: string | null;
+  address: string;
+  agent: { id: string; name: string };
+  url: string;
+  managementEndsAt: string | null;
+  exitReason: ExitReason;
+  exitReasonLabel: string;
+}
+
+type IlistStatus =
+  | "NO_AR"
+  | "EM_ANALISE"
+  | "PRONTA"
+  | "DADOS"
+  | "SEM_LOGIN"
+  | "FORA_DA_REGRA"
+  | "ATENCAO"
+  | "ERRO"
+  | "RETIRADA"
+  | "DESLIGADA";
+
+type ExitReason =
+  | "VENDIDO"
+  | "ALUGADO"
+  | "INDISPONIVEL"
+  | "DUE_DILIGENCE_REPROVADA"
+  | "GESTAO_VENCIDA"
+  | "SEM_GESTAO"
+  | "EM_NEGOCIACAO";
+```
+
+As datas são ISO 8601 em UTC. O `agent.id` é o mesmo `id` de
+[/unstable/agentes/todos](/versions/unstable/apis/agent).
+
+O `address` segue a regra das outras rotas: com **Ocultar endereço** ligado no imóvel, vem só a
+rua; com **Ocultar andar**, vem sem o complemento. O código e o `url` identificam o imóvel do mesmo
+jeito.
+
+``` ts filename="actions.ts" copy
+export async function getIlistReport() {
+  const headers = new Headers();
+  headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
+  const response = await fetch(
+    "https://www.usenonstop.com/api/unstable/ilist/todos",
+    { headers },
+  );
+  if (!response.ok) throw new Error(`nonStop respondeu ${response.status}`);
+  return (await response.json()) as IlistReport;
+}
+```
+
+``` json filename="resposta.json"
+{
+  "generatedAt": "2026-12-29T18:40:12.318Z",
+  "syncEnabled": true,
+  "lastSyncAt": "2026-12-29T18:30:09.541Z",
+  "truncated": false,
+  "properties": [
+    {
+      "id": "6921fa20aaaaaaaaaa00000a",
+      "base36Id": "AB12C",
+      "address": "Rua das Flores, 102, Ap 2",
+      "agent": {
+        "id": "6921fa20aaaaaaaaaa000006",
+        "name": "REMAX Exemplo | Ana Souza"
+      },
+      "url": "https://www.usenonstop.com/imoveis/anasouza/AB12C",
+      "managementEndsAt": "2026-12-28T18:27:41.000Z",
+      "ilistCode": "601441020-38",
+      "status": "RETIRADA",
+      "statusLabel": "Retirada do iList",
+      "statusSince": "2026-12-28T18:30:20.000Z",
+      "details": "Não tem gestão vigente. Não tem o contrato de gestão anexado e vigente. 601441020-38 está como Expirado no iList.",
+      "ilistStatus": "Expirado",
+      "ilistCheckedAt": "2026-12-28T18:30:20.000Z",
+      "exitReason": "GESTAO_VENCIDA",
+      "exitReasonLabel": "Gestão vencida"
+    }
+  ],
+  "exited": [
+    {
+      "id": "6921fa20aaaaaaaaaa00001b",
+      "base36Id": "DE34F",
+      "address": "Rua das Flores, 117, Ap 17",
+      "agent": {
+        "id": "6921fa20aaaaaaaaaa000007",
+        "name": "REMAX Exemplo | Bruno Lima"
+      },
+      "url": "https://www.usenonstop.com/imoveis/brunolima/DE34F",
+      "managementEndsAt": "2027-04-08T18:27:41.000Z",
+      "ilistCode": null,
+      "exitReason": "VENDIDO",
+      "exitReasonLabel": "Vendido"
+    }
+  ]
+}
+```
+
+### A situação no iList
+
+Cada imóvel tem uma situação só, em `status`. O `details` junta todos os motivos, mesmo os que
+não aparecem na situação: um imóvel sem fotos cujo gestor ainda não cadastrou o login do iList
+fica como `FORA_DA_REGRA`, e o `details` fala das duas coisas.
+
+| `status` | Na aba | O que quer dizer |
+| --- | --- | --- |
+| `NO_AR` | No iList | O anúncio está no ar no iList. |
+| `EM_ANALISE` | Na qualidade da regional | O anúncio está ativo e aguarda a qualidade da regional. |
+| `PRONTA` | Pronta para o iList | Não falta nada. Com a sincronização ligada, entra ou é atualizada na próxima rodada. |
+| `DADOS` | Cadastro incompleto | Falta um dado que o iList exige, como o e-mail do proprietário. |
+| `SEM_LOGIN` | Sem login do gestor | O gestor ainda não cadastrou o login do iList na nonStop. |
+| `FORA_DA_REGRA` | Fora da regra | O imóvel não pode ir ao iList como está: sem fotos, com a gestão vencida, vendido, indisponível. |
+| `ATENCAO` | Precisa de atenção | A sincronização parou neste imóvel até alguém resolver o que está no `details`. |
+| `ERRO` | Erro no iList | O envio falhou. A sincronização tenta de novo sozinha. |
+| `RETIRADA` | Retirada do iList | O imóvel saiu da regra e o anúncio foi tirado do ar no iList. |
+| `DESLIGADA` | Sincronização desligada | A sincronização deste imóvel está desligada. O anúncio ficou no iList como estava. |
+
+### Por que saiu da nonStop
+
+O `exitReason` traz um motivo só, nesta ordem: primeiro a situação do imóvel, depois o contrato de
+gestão e, por último, a negociação. O imóvel vendido com o contrato já vencido vem como `VENDIDO`.
+Em `properties`, `null` quer dizer que ele continua disponível.
+
+| `exitReason` | O que quer dizer |
+| --- | --- |
+| `VENDIDO` | Foi vendido. |
+| `ALUGADO` | Foi alugado. |
+| `INDISPONIVEL` | Foi marcado como indisponível. |
+| `DUE_DILIGENCE_REPROVADA` | Foi reprovado na due diligence. |
+| `GESTAO_VENCIDA` | O contrato de gestão venceu, e não há outro em vigor. |
+| `SEM_GESTAO` | Está marcado como gestão, mas não tem contrato cadastrado. |
+| `EM_NEGOCIACAO` | Está em negociação. Sai do site e dos portais, mas **continua no iList**. |
+
+O imóvel que a sincronização já tinha levado ao iList continua em `properties`, com o motivo ao
+lado da situação. O que saiu antes disso não aparece na aba: ele vem em `exited`, até 90 dias
+depois do fim do contrato. Um imóvel nunca está nas duas listas, e o que foi excluído ou passou
+para outra imobiliária não está em nenhuma.
+
+### De quando é cada informação
+
+O que é da nonStop é lido na hora da chamada: um imóvel marcado como vendido agora já vem assim
+na próxima resposta.
+
+O que é do iList depende da sincronização, que roda a cada 10 minutos e relê cada anúncio a cada
+12 horas. O `ilistCheckedAt` diz de quando é o `ilistStatus`.
+
+No anúncio que a sincronização tirou do ar (Expirado ou Cancelado no iList), o `statusSince` é a
+data da retirada. Nas outras situações, ele é acompanhado desde 29/12/2026, com a sincronização
+ligada: vem `null` para o imóvel que já estava assim quando o acompanhamento começou e, por até
+meia hora, para o que acabou de mudar.
+
+Se o seu aplicativo tem muitos acessos, guarde a resposta no seu servidor por alguns minutos em vez
+de chamar a rota a cada tela aberta.
+
+### Quando a rota recusa
+
+| Resposta | Quando |
+| --- | --- |
+| `400` `{"error":"token inválido"}` | O header `Authorization` não veio ou o token está errado. |
+| `400` `{"error":"token revogado: …"}` | O token foi renovado. Use o que aparece hoje na conta. |
+| `400` `{"error":"usuário não tem plano ativo"}` | O plano da imobiliária venceu. |
+| `403` | O token não é da conta de uma imobiliária da RE/MAX. |
+| `500` | A falha foi nossa. Tente de novo em alguns minutos. |
+
+### Aplicativos criados com IA
+
+<Callout type="warning">
+  O token dá acesso aos dados da conta da imobiliária, e a resposta mostra a carteira inteira dela,
+  inclusive o que não está no site. Chame a rota **só pelo servidor** do aplicativo, com o token em
+  uma variável de ambiente (ou no cofre de segredos da ferramenta), e deixe a tela atrás de um
+  login. Chamadas feitas direto do navegador não funcionam.
+</Callout>
+
+Para pedir a integração à ferramenta, copie o texto abaixo e cadastre o token com o nome
+`NONSTOP_TOKEN` nos segredos do projeto. Não cole o token na conversa.
+
+``` md filename="pedido.md" copy
+Crie uma tela interna, atrás de login, com a situação dos imóveis da nossa
+imobiliária na integração da nonStop com o iList.
+
+Dados: GET https://www.usenonstop.com/api/unstable/ilist/todos
+Header: Authorization: Bearer <segredo NONSTOP_TOKEN>
+Documentação: https://docs.usenonstop.com/versions/unstable/apis/ilist
+
+Regras:
+- Chame a API só no servidor (função de backend). O token nunca vai para o
+  navegador nem para o código.
+- Guarde a resposta no servidor por 5 minutos.
+- A resposta é { generatedAt, syncEnabled, lastSyncAt, truncated,
+  properties, exited }. Não há paginação nem parâmetros.
+- "properties": uma linha por imóvel, com base36Id (código nonStop),
+  ilistCode (código iList), address, agent.name, statusLabel, statusSince,
+  details, ilistStatus, ilistCheckedAt, exitReasonLabel e url.
+- "exited": imóveis que saíram da nonStop e não estão na lista acima, com
+  exitReasonLabel e managementEndsAt.
+- Vários campos podem vir null: mostre "—".
+- Filtre por "status" e "exitReason" (códigos fixos), e mostre
+  "statusLabel" e "exitReasonLabel" na tela.
+- As datas são ISO 8601 em UTC: mostre no horário de Brasília.
+- Se a API responder erro, mostre a mensagem do campo "error" e mantenha os
+  últimos dados carregados.
+
+Tela: contagem por situação no topo, busca por endereço, corretor ou
+código, filtro por situação e por motivo de saída, e o link "url" em cada
+imóvel.
+```

@@ -3,4 +3,5 @@ export default {
   agent: 'Agente',
   condo: 'Condomínio',
   site: 'Site',
+  ilist: 'iList',
 }
