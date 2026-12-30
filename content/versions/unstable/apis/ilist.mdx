@@ -16,6 +16,9 @@ token de um corretor responde `403`.
 
 Ela não recebe Query Strings e não tem paginação: cada chamada traz a imobiliária inteira.
 
+Se o seu sistema lê arquivos XML em vez de uma API, use o
+[XML da aba iList](/versions/unstable/xml#aba-ilist).
+
 ``` ts filename="types.ts" copy
 interface IlistReport {
   // quando esta resposta foi montada

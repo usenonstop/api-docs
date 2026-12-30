@@ -1,0 +1,145 @@
+import { Callout } from 'nextra/components'
+
+# Arquivos XML
+
+Para o sistema que lê um arquivo em vez de chamar a [API](/versions/unstable/apis/property), a conta
+da imobiliária tem dois endereços de XML. Eles ficam no painel da nonStop, em **Configurações → API e
+webhooks** ([usenonstop.com/configuracoes?tab=api](https://www.usenonstop.com/configuracoes?tab=api)),
+junto do token:
+
+| Arquivo | O que traz | Quem tem |
+| --- | --- | --- |
+| [XML de estoque para IA](#estoque-para-ia) | Tudo o que a imobiliária pode ofertar | Imobiliárias |
+| [XML da aba iList](#aba-ilist) | A situação de cada imóvel no iList | Imobiliárias da RE/MAX |
+
+Os dois pedem a assinatura de integrações em dia. O XML de cada portal fica em outro lugar:
+**Configurações → Site e portais**.
+
+<Callout type="warning">
+  **O endereço é uma senha.** Ele tem uma chave secreta, e quem o tem lê o arquivo inteiro, sem token
+  nem login. Envie só para a ferramenta que vai usar. Se vazar, clique em **Renovar token**: os
+  endereços mudam, e os antigos param de responder em até 15 minutos. O [token](/first#token) da API
+  muda junto.
+</Callout>
+
+## XML de estoque para IA [#estoque-para-ia]
+
+Feito para as ferramentas de IA que atendem o cliente e recomendam imóveis. O arquivo junta:
+
+- os imóveis da imobiliária e dos corretores dela, exclusivos ou não;
+- todas as exclusividades da rede nonStop, menos as que estão com o endereço, o preço ou o andar
+  oculto.
+
+Entram só os imóveis disponíveis, de venda e de locação. Os que estão
+[em espera](/versions/unstable/apis/property#quais-imoveis-aparecem) ficam de fora.
+
+São dois formatos com os mesmos imóveis. Use o que a ferramenta já lê:
+
+| | Padrão Zap/Vivareal (VRSync) | Padrão Imovelweb |
+| --- | --- | --- |
+| Cada imóvel | `ListingDataFeed > Listings > Listing` | `OpenNavent > Imoveis > Imovel` |
+| Código do imóvel | `ListingID` | `codigoAnuncio` e `codigoReferencia` |
+| Página do imóvel | `DetailViewUrl`, com o contato da imobiliária | não tem |
+
+``` xml filename="vrsync.xml (um imóvel, resumido)"
+<Listing>
+  <ListingID>AB12C</ListingID>
+  <Title><![CDATA[Apartamento para venda em Moema com 3 quartos, sendo 1 suíte, 82m²]]></Title>
+  <DetailViewUrl><![CDATA[https://www.usenonstop.com/imoveis/slug-da-imobiliaria/AB12C]]></DetailViewUrl>
+  <TransactionType>For Sale</TransactionType>
+  <Location displayAddress="All">
+    <State abbreviation="SP"><![CDATA[São Paulo]]></State>
+    <City><![CDATA[São Paulo]]></City>
+    <Neighborhood><![CDATA[Moema]]></Neighborhood>
+    <Address><![CDATA[Rua Exemplo]]></Address>
+    <StreetNumber><![CDATA[100]]></StreetNumber>
+    <Complement><![CDATA[Ap 71]]></Complement>
+    <PostalCode>04077-000</PostalCode>
+  </Location>
+  <Details>
+    <ListPrice currency="BRL">1250000</ListPrice>
+    <PropertyAdministrationFee currency="BRL">1100</PropertyAdministrationFee>
+    <Description><![CDATA[Apartamento com sacada e vista livre.]]></Description>
+    <PropertyType>Residential / Apartment</PropertyType>
+    <LivingArea unit="square metres">82</LivingArea>
+    <Bedrooms>3</Bedrooms>
+    <Suites>1</Suites>
+    <Bathrooms>2</Bathrooms>
+    <Garage>1</Garage>
+  </Details>
+</Listing>
+```
+
+- **Criar a lead.** O código do imóvel vai direto no `listingId` da rota
+  [`/leads/criar`](/versions/unstable/apis/lead), sem o slug. A lead entra na conta da imobiliária.
+- **Endereço oculto continua oculto.** Com **Ocultar endereço**, o imóvel sai sem o número e o
+  complemento. Com **Ocultar andar**, sai sem o andar e o complemento.
+- **Atualização a cada 2 horas.** O arquivo novo, ou o de um endereço que acabou de mudar, fica pronto
+  em até 1 hora. Embaixo de cada endereço, o painel mostra quando ele foi atualizado e quantos imóveis
+  tem.
+- **O arquivo é grande**, com milhares de imóveis e dezenas de MB. Leia uma vez por atualização e
+  guarde o resultado, em vez de baixar a cada conversa.
+
+## XML da aba iList [#aba-ilist]
+
+A aba **iList** de [Minha imobiliária](https://www.usenonstop.com/home?aba=ilist) em XML, para o
+sistema da própria imobiliária. No painel, o endereço se chama **Imóveis no iList**.
+
+``` xml filename="ilist.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<ilist>
+  <imobiliaria>REMAX Exemplo</imobiliaria>
+  <gerado_em>2026-12-29T18:40:12.318Z</gerado_em>
+  <imoveis>
+    <imovel>
+      <codigo_nonstop>AB12C</codigo_nonstop>
+      <codigo_ilist>601441020-38</codigo_ilist>
+      <corretor>REMAX Exemplo | Ana Souza</corretor>
+      <endereco>Rua das Flores, 102, Ap 2</endereco>
+      <situacao codigo="RETIRADA">Retirada do iList</situacao>
+      <situacao_desde>2026-12-28T18:30:20.000Z</situacao_desde>
+      <motivo>Não tem gestão vigente. Não tem o contrato de gestão anexado e vigente. 601441020-38 está como Expirado no iList.</motivo>
+      <situacao_no_ilist>Expirado</situacao_no_ilist>
+      <conferido_no_ilist_em>2026-12-28T18:30:20.000Z</conferido_no_ilist_em>
+      <fim_da_gestao>2026-12-28</fim_da_gestao>
+      <link>https://www.usenonstop.com/imoveis/anasouza/AB12C</link>
+    </imovel>
+  </imoveis>
+  <sem_gestao_na_nonstop>
+    <conferido_no_ilist_em>2026-12-29T15:12:44.000Z</conferido_no_ilist_em>
+    <anuncio>
+      <codigo_ilist>601441020-41</codigo_ilist>
+      <corretor>REMAX Exemplo | Bruno Lima</corretor>
+      <endereco_no_ilist>Rua das Flores, 117, Ap 17</endereco_no_ilist>
+      <situacao_no_ilist>Ativo</situacao_no_ilist>
+      <transacao>Venda</transacao>
+      <mesmo_endereco_de>DE34F</mesmo_endereco_de>
+    </anuncio>
+  </sem_gestao_na_nonstop>
+</ilist>
+```
+
+Em `imoveis` vem cada imóvel da aba:
+
+| Tag | O que traz |
+| --- | --- |
+| `codigo_nonstop`, `codigo_ilist` | O código do imóvel na nonStop e o do anúncio no iList. |
+| `corretor`, `endereco`, `link` | O gestor principal, o endereço completo e a página do imóvel na nonStop. |
+| `situacao` | O nome da situação, como na aba. O atributo `codigo` é o mesmo `status` da [API do iList](/versions/unstable/apis/ilist#a-situação-no-ilist). |
+| `situacao_desde`, `motivo` | Desde quando ele está assim e por quê. |
+| `situacao_no_ilist`, `conferido_no_ilist_em` | A situação do anúncio no próprio iList e quando ela foi conferida. |
+| `fim_da_gestao` | O dia em que o contrato de gestão termina. |
+
+Em `sem_gestao_na_nonstop` vêm os anúncios que estão no iList e não são de nenhuma gestão da nonStop.
+O `mesmo_endereco_de` traz o código do imóvel da nonStop que tem o mesmo endereço, quando há um.
+
+- **Todas as tags vêm sempre**, vazias quando não há o que dizer.
+- **As datas com hora são em UTC**, no formato ISO 8601. O `fim_da_gestao` é só o dia.
+- **Atualização a cada 15 minutos.** Ler o arquivo com mais frequência não traz nada novo.
+- **O endereço do imóvel vem completo**, mesmo com **Ocultar endereço** ligado, como a imobiliária o
+  vê na aba. É mais um motivo para não passar o link adiante.
+- **Quando não responde:** `404` se o link está errado ou é antigo, ou se a assinatura de integrações
+  venceu; `500` se a falha foi nossa. No `500`, tente de novo em alguns minutos.
+
+Prefere JSON? A rota [`/ilist/todos`](/versions/unstable/apis/ilist) traz os mesmos imóveis e também os
+que saíram da nonStop. Os anúncios sem gestão na nonStop só vêm no XML.
