@@ -225,9 +225,12 @@ imóveis, use a [API de imóveis](/versions/unstable/apis/property).
 - **`publication:create` / `publication:delete`**: a conta em cujo **próprio site**
   o imóvel entrou ou de onde saiu, inclusive quando sai sozinho porque foi vendido
   ou ficou indisponível, ou por causa de uma
-  [espera](/versions/unstable/webhooks/property#espera). Tirar o
+  [espera](/versions/unstable/webhooks/property#espera), e quando volta dela. Tirar o
   imóvel de um portal não gera evento.
-- **`property:update`**: as contas que têm o imóvel publicado no próprio site.
+- **`property:update`**: as contas que têm o imóvel publicado no próprio site. Depois de
+  um `publication:delete` por [espera](/versions/unstable/webhooks/property#espera), ele só
+  volta a chegar com o imóvel de volta ao site: o que mudou no meio vem no
+  `publication:create`.
 - **`property:delete`**: as contas que tinham o imóvel em qualquer integração, site
   ou portal. Pode chegar para um `propertyId` que você nunca recebeu; nesse caso,
   ignore.

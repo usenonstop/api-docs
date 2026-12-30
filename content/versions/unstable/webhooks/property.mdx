@@ -3,14 +3,17 @@ Disponibilizamos os seguintes webhooks para gerenciamento do site do corretor. C
 autenticação e regras de entrega estão em [Configuração](/versions/unstable/webhooks/configuracao).
 
 ``` ts filename="type.d.ts" copy
-//é enviado toda vez que o corretor adiciona um imóvel ao seu site
+//é enviado toda vez que o corretor adiciona um imóvel ao seu site, e quando o imóvel volta
+//ao site depois de uma espera (veja abaixo)
 interface CreatePublicationWebhook {
   event: "publication:create";
   userSlug: string;
   property: Property;
 }
 
-//é enviado toda vez que o corretor remove um imóvel de seu site, ou quando o imóvel torna-se indisponível para ele
+//é enviado toda vez que o corretor remove um imóvel de seu site, e quando o imóvel torna-se
+//indisponível para ele ou entra em espera (veja abaixo).
+//pode chegar para um imóvel que você nunca recebeu: nesse caso, ignore
 interface DeletePublicationWebhook {
   event: "publication:delete";
   propertyId: string;
@@ -19,9 +22,11 @@ interface DeletePublicationWebhook {
   userSlug: string;
 }
 
-//é enviado toda vez que um imóvel QUE O CORRETOR PUBLICOU NO SITE DELE é atualizado.
-//imóvel que ele anuncia só em portal não gera este evento: quem apresenta um imóvel
-//ao seu site é sempre o publication:create
+//é enviado toda vez que um imóvel PUBLICADO NO SITE DO CORRETOR é atualizado.
+//imóvel que ele anuncia só em portal não gera este evento.
+//se você ainda não tem o imóvel, cadastre-o: o que entra no site por uma regra automática
+//(como a "Publicar gestões novas", da imobiliária) não gera o publication:create, e o
+//primeiro evento dele é este
 interface UpdatePropertyWebhook {
   event: "property:update";
   property: Property;
@@ -39,14 +44,47 @@ interface DeletePropertyWebhook {
 O imóvel [em espera](/versions/unstable/apis/property#quais-imoveis-aparecem) sai do site sem
 sair da seleção do corretor. O evento depende do motivo:
 
-- **Pendência no cadastro ou venda registrada no iList:** chega um `publication:delete`. Quando ela
-  se resolve e o imóvel volta ao site, chega um `publication:create`.
-- **Em negociação:** chega um `property:update` com `transactionStatus: "EM_NEGOCIACAO"`. O
-  `publication:delete` não vem, porque o imóvel continua na seleção. Se o seu site não mostra
-  imóvel em negociação, esconda-o por esse campo.
-- **Aguardando a aprovação da imobiliária:** nenhum evento avisa. Para acompanhar esse caso, compare
-  de tempos em tempos os seus imóveis com os de
-  [/unstable/imoveis/todos](/versions/unstable/apis/property#unstableimoveistodos).
+| Motivo da espera | Quando começa | Quando o imóvel volta |
+| --- | --- | --- |
+| Aguardando a aprovação da imobiliária | `publication:delete` | `publication:create` |
+| Pendência no cadastro | `publication:delete` | `publication:create` |
+| Venda registrada no iList e ainda não declarada na nonStop | `publication:delete` | `publication:create` |
+| Em negociação | `property:update` com `transactionStatus: "EM_NEGOCIACAO"` | `property:update` com o novo `transactionStatus` |
+
+Nos três primeiros motivos:
+
+- **Não chega `property:update` entre o `publication:delete` e o `publication:create`.** O que mudou
+  nesse intervalo vem no `publication:create`, que leva a ficha inteira, como ela está na hora da
+  volta.
+- **O imóvel só volta quando nada mais o segura.** Com dois motivos ao mesmo tempo, o
+  `publication:create` chega depois que o último se resolve, e o `publication:delete` pode vir mais
+  de uma vez.
+- **Nem todo imóvel volta.** O que é vendido ou sai da seleção durante a espera não gera o
+  `publication:create`.
+
+Na negociação, o `publication:delete` não vem, porque o imóvel continua na seleção. Se o seu site
+não mostra imóvel em negociação, esconda-o pelo `transactionStatus`. Confira esse campo também no
+`publication:create`: o imóvel pode voltar de outra espera já em negociação.
+
+### O que mudou em 30/12/2026 [#mudancas-30-12-2026]
+
+- **A aprovação da imobiliária passou a gerar evento.** Antes, o imóvel que ficava aguardando a
+  aprovação saía do site sem nenhum aviso.
+- **O `property:update` deixou de chegar durante a espera**, menos na negociação.
+- **O `property:update` passou a chegar também quando muda só** `rooms`, `suites`, `fees`,
+  `classification`, `directFromDeveloper` ou `privateId`.
+
+As mudanças valem dessa data em diante, e o que aconteceu antes não é reenviado. Se o seu site já
+usava estes webhooks, acerte uma vez o que ficou para trás:
+
+1. Leia o catálogo inteiro de cada conta em
+   [/unstable/imoveis/todos](/versions/unstable/apis/property#unstableimoveistodos), nas duas
+   passadas (`availableFor=VENDA` e `availableFor=LOCACAO`). O imóvel que está no seu site e não
+   vem em nenhuma delas saiu da seleção ou está em espera. Tire-o do ar, a não ser que ele esteja
+   só em negociação e o seu site mostre esses imóveis.
+2. Releia a ficha dos que continuam, em
+   [/unstable/imoveis/[id]](/versions/unstable/apis/property#ficha). Ela traz os mesmos campos do
+   evento.
 
 ## Definição de imóvel que é enviado via webhook
 Os tipos mais complexos que compõe o imóvel estão definidos individualmente abaixo. Os links estão à direita.
