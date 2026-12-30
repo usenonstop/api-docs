@@ -93,3 +93,11 @@ campanha de compra com contato de proprietário.
 Na página do imóvel, com uma conta do Google Ads cadastrada, o site envia o
 `view_item` do remarketing dinâmico, com o preço e o código do imóvel. Formato e
 regras em [Google Ads → Remarketing dinâmico](/marketing/google-ads#remarketing-dinâmico).
+
+## Conversa no WhatsApp e etapas do CRM
+
+Com a API de Conversões da Meta conectada, o pixel recebe também o `Lead` de quem mandou a
+mensagem no WhatsApp e, do CRM, a visita, a proposta e a venda (`Schedule`,
+`SubmitApplication` e `Purchase`). Esses eventos saem do servidor da nonStop, e não do
+navegador do visitante. Quando cada um sai está em
+[API de Conversões](/marketing/meta-ads#api-de-conversoes).

@@ -19,6 +19,27 @@ com o aviso no próprio campo.
 | Google analytics ID | ID da tag do Google | `G-AB12CD34EF` | o `G-…` (ou `AW-…`, `GT-…`, `UA-…`) do `gtag/js?id=` ou do `config` |
 | SprintHub instância | letras, números e hífen | `minhaimobiliaria` | o subdomínio de `<instância>.sprinthub.app` ou o `iname=` |
 
+### Meta: conversão do WhatsApp [#api-de-conversoes]
+
+Este bloco liga o pixel do site à API de Conversões da Meta. Com ele, a nonStop avisa a Meta
+quando o cliente manda a mensagem no WhatsApp, e não só quando clica no botão. O que é
+enviado está em [Meta](/marketing/meta-ads#api-de-conversoes).
+
+1. Preencha o **Meta pixel ID** e clique em **Salvar**. O token é conferido com o pixel que
+   está salvo.
+2. No Gerenciador de Eventos da Meta, abra o pixel do site e vá em **Configurações → API de
+   Conversões → Gerar token de acesso**.
+3. Cole o token no campo **Token** e clique em **Conectar**.
+
+A nonStop confere o token com a Meta na hora. Depois de conectado, o bloco mostra o nome do
+pixel e os botões **Trocar token** e **Desconectar**. Se a Meta deixar de aceitar o token, o
+aviso aparece ali, com o campo para colar um novo.
+
+<Callout type="warning">
+  **Trocou o pixel do site?** O token é de um pixel só. Gere outro no pixel novo e cole em
+  **Trocar token**. Até lá, os eventos da API de Conversões continuam indo para o pixel antigo.
+</Callout>
+
 ### Google Ads
 
 | Campo | Formato | Exemplo |
@@ -48,6 +69,21 @@ Onde achar a tag e os rótulos, e o que cada conversão dispara:
   Tag** — o resultado no site é o mesmo, e o painel fica claro sobre o que é
   Analytics e o que é Ads.
 </Callout>
+
+### Google Search Console [#search-console]
+
+O campo **Verificação** confirma no Google que o site é seu, para você acompanhar no Search
+Console como ele aparece nas buscas.
+
+1. No [Search Console](https://search.google.com/search-console), adicione o site como
+   **Prefixo do URL**, com o endereço completo dele.
+2. Escolha o método **Tag HTML** e copie a tag.
+3. No painel da nonStop, cole a tag no campo **Verificação** e clique em **Salvar**. O
+   código sozinho também serve.
+4. Espere até 10 minutos e clique em **Verificar** no Search Console.
+
+O site publica a tag em todas as páginas. O código do método **Arquivo HTML** e o do registro
+TXT do DNS são de outros métodos, e o painel os recusa com um aviso.
 
 ## Uma tag do Google só
 

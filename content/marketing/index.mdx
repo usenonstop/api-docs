@@ -20,16 +20,19 @@ públicos e conversões em cima dele.
 
 | Plataforma | O que o site carrega | Detalhes |
 | --- | --- | --- |
-| Meta (Facebook e Instagram) | Pixel da Meta, com `PageView` e eventos de contato | [Meta](/marketing/meta-ads) |
+| Meta (Facebook e Instagram) | Pixel da Meta, com `PageView` e eventos de contato. Com a API de Conversões conectada, também o `Lead` e as etapas do CRM | [Meta](/marketing/meta-ads) |
 | Google Analytics 4 | Tag do Google (`gtag.js`) com o ID `G-…` e eventos de contato | [Eventos](/marketing/eventos) |
 | Google Ads | A mesma `gtag.js` com a tag `AW-…`, conversões e remarketing dinâmico | [Google Ads](/marketing/google-ads) |
 | Taboola | Pixel do Taboola, com `page_view` | [Eventos](/marketing/eventos) |
 | SprintHub | Script da instância do SprintHub | [Configuração](/marketing/configuracao) |
+| Google Search Console | A tag que confirma no Google que o site é seu | [Configuração](/marketing/configuracao#search-console) |
 
 ## O que é medido
 
 - **Visita** — cada plataforma recebe a sua visualização de página padrão.
 - **Contato** — cliques em WhatsApp, e-mail e telefone, em qualquer página do site.
+- **Conversa no WhatsApp** — o `Lead` da Meta, que sai quando o cliente manda a mensagem,
+  e não só quando clica no botão. Ver [API de Conversões](/marketing/meta-ads#api-de-conversoes).
 - **Cadastro de e-mail** — inscrição concluída no formulário "Inscreva-se e receba
   novidades".
 - **Imóvel visto** — na página do imóvel, o `view_item` do remarketing dinâmico do

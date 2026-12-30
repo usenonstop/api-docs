@@ -37,7 +37,14 @@ recomeça a cada visita. Sem nenhum dado de origem, ele não é gravado.
 Hoje a origem sai do navegador junto com o **código de atendimento do WhatsApp**
 (exige o Pixel da Meta cadastrado — ver [Meta](/marketing/meta-ads#código-de-atendimento-no-whatsapp)):
 no clique, o site registra na nonStop o código, o imóvel e a origem; quando a
-conversa é vinculada, o contato entra no CRM com essa origem.
+conversa é vinculada, o contato entra no CRM com essa origem. Com a
+[API de Conversões](/marketing/meta-ads#api-de-conversoes) conectada, é com ela também que
+a Meta reconhece de qual anúncio veio o `Lead`.
+
+Na lead, esses dados ficam no campo `attribution`, que segue no
+[webhook de leads](/versions/unstable/webhooks/lead#attribution). Se o seu site é próprio e
+cria leads pela API, mande a origem no
+[mesmo campo](/versions/unstable/apis/lead#origem-da-campanha).
 
 Os eventos enviados direto às plataformas (`click_whatsapp`, `ClickWhatsApp` e
 afins) não dependem deste cookie: cada plataforma atribui os próprios eventos pela

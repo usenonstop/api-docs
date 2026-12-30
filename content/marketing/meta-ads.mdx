@@ -39,10 +39,42 @@ fbq('trackCustom', 'ClickWhatsApp', {
 
 ### Otimizar campanha por contato
 
-Evento personalizado não aparece como meta de otimização por conta própria. No
-Gerenciador de Eventos, crie uma **conversão personalizada** a partir dele (por
-exemplo, `ClickWhatsApp`) e escolha a categoria que corresponde ao objetivo; a
-campanha passa a poder otimizar por ela.
+Use o evento `Lead`. Ele sai pela [API de Conversões](#api-de-conversoes) só quando o
+cliente manda a mensagem no WhatsApp. Por ser um evento padrão da Meta, aparece direto na
+criação da campanha, sem conversão personalizada.
+
+O `ClickWhatsApp` é só o clique, e conta também quem abre o WhatsApp e desiste. Ele serve para
+montar públicos. Como conversão, faria a campanha procurar quem clica, e não quem conversa.
+
+> ⚠️ **Campanhas criadas pela recomendação antiga.** Até 30/12/2026, esta página sugeria
+> criar uma conversão personalizada a partir do `ClickWhatsApp`. Se a sua campanha otimiza por
+> ela, conecte a API de Conversões e troque o evento de conversão pelo `Lead`.
+
+## API de Conversões [#api-de-conversoes]
+
+Com o token conectado em **Site → Pixel**
+([passo a passo](/marketing/configuracao#api-de-conversoes)), a nonStop envia estes eventos
+padrão da Meta ao pixel do site:
+
+| Evento | Quando sai | Valor |
+| --- | --- | --- |
+| `Lead` | O cliente mandou a mensagem pelo WhatsApp do site, e o código dela foi vinculado | — |
+| `Schedule` | O corretor registrou no CRM a visita de um comprador | — |
+| `SubmitApplication` | O comprador passou para a etapa de proposta no CRM | — |
+| `Purchase` | A venda foi registrada na nonStop | A comissão do corretor |
+
+- **O `Lead` depende do código de atendimento.** É ele que liga a mensagem ao clique, como
+  explicado [abaixo](#código-de-atendimento-no-whatsapp). Cada clique gera um `Lead` só, e o
+  contato do "Venda seu imóvel" também conta.
+- **Visita, proposta e venda são só de compradores.** Locação e captação não são enviadas.
+- **A venda sem comissão não é enviada**, porque a Meta exige o valor no `Purchase`.
+- **O envio é de hora em hora.** O evento pode levar esse tempo para aparecer na Meta, além do
+  que ela mesma leva para mostrá-lo.
+- Para reconhecer o cliente, a Meta recebe o WhatsApp e o e-mail dele só em código (hash
+  SHA-256), e os dados do clique no anúncio.
+
+Esses eventos vão só para a Meta. No Google Ads, a conversão continua sendo a do clique. Ver
+[Google Ads](/marketing/google-ads).
 
 ## Código de atendimento no WhatsApp
 
@@ -60,7 +92,7 @@ conversa ao clique:
 
 - **Automático**, com o WhatsApp do corretor conectado à nonStop pela API oficial.
 - **Manual**, no CRM: botão **Vincular WhatsApp**, digitando o código que veio na
-  mensagem, o nome e o WhatsApp do cliente.
+  mensagem, o nome e o WhatsApp do cliente. O código vale por 24 horas.
 
 O resultado é o mesmo nos dois casos: o contato entra no CRM com o imóvel e a
 origem do anúncio. Os botões de comprador (página do imóvel, botão flutuante,
