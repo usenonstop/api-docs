@@ -1,9 +1,30 @@
+## Quais imóveis aparecem [#quais-imoveis-aparecem]
+
+As listas desta página trazem os imóveis que a conta escolheu para o site, no painel da
+nonStop, em [Site → Listagem de imóveis](https://www.usenonstop.com/site?editar=imoveis).
+
+Um imóvel escolhido pode ficar **em espera**: sai das listas por um tempo e volta sozinho,
+sem ninguém mexer na seleção. Isso acontece enquanto ele está:
+
+- em negociação (`EM_NEGOCIACAO`);
+- aguardando a aprovação da imobiliária;
+- com pendência no cadastro, como o número da unidade ou um documento que a imobiliária
+  exige;
+- com a venda registrada no iList e ainda não declarada na nonStop.
+
+O imóvel em espera não aparece nas listas nem no mapa, e não conta no `total`. A exceção é
+a rota de bairros: ela pode trazer o nome de um bairro que só tem imóvel em espera.
+
+Na ficha, em [/unstable/imoveis/[id]](#ficha), só o imóvel com pendência no cadastro deixa
+de abrir.
+
+<br />
+
 ## /unstable/imoveis/home
 **Method: <span style={{color: "green"}}>GET</span>**
 
-Essa rota recebe os imóveis que foram selecionados no
-[painel de integrações](https://www.usenonstop.com/integracao) no campo "Site" com
-a tag "Home"
+Essa rota recebe os imóveis que foram escolhidos no painel da nonStop, em
+[Site → Home → Imóveis em destaque](https://www.usenonstop.com/site?editar=destaque).
 
 Ela aceita duas Query Strings opcionais:
 
@@ -23,47 +44,52 @@ estão disponíveis para locação.
 Retorna uma lista de [CardProperty](/types/property#cardproperty)
 
 ``` ts filename="actions.ts" copy
-export async function getHomeProperties({
-  limit,
-  availableFor,
-}: {
-  limit: number;
-  availableFor: AvailableFor;
-}) {
+export async function getHomeProperties(query: {
+  limit?: number;
+  availableFor?: AvailableFor;
+} = {}) {
   const headers = new Headers();
   headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
   const response = await fetch(
-    `${BASE_URL}/${VERSION}/imoveis/home?limit=${limit}&availablefor=${availableFor}`,
+    `${BASE_URL}/${VERSION}/imoveis/home?${toQuery(query)}`,
     { headers, ...CONFIG },
   );
   if (response.ok) return (await response.json()) as CardProperty[];
   return [];
 }
 ```
+
+O `toQuery`, o `BASE_URL`, o `VERSION` e o `CONFIG` dos exemplos estão em
+[Primeiros passos](/first#requisições).
+
+> ⚠️ **O nome é `availableFor`, com F maiúsculo.** Até 30/12/2026 o exemplo acima dizia
+> `availablefor`, que a rota ignora: quem o copiou recebe na home os imóveis de venda e os
+> de locação juntos.
+
 <br />
 
 
 ## /unstable/imoveis/similar
 **Method: <span style={{color: "green"}}>GET</span>**
 
-Essa rota recebe os imóveis que foram selecionados no
-[painel de integrações](https://www.usenonstop.com/integracao) no campo "Site"
-e que tenham similaridade com o imóvel selecionado pela query string. A busca 
-compara tipologia, distância, e o delta de preço e área.
+Essa rota recebe os imóveis do site que tenham similaridade com o imóvel informado na
+query string. A busca compara tipologia, distância (até 2 km), e o delta de preço e área.
 
 Ela aceita três Query Strings:
 
 ``` ts filename="types.ts" copy
 id: string
 limit?: number
-availableFor: "VENDA" | "LOCACAO"
+availableFor?: "VENDA" | "LOCACAO"
 ```
 
-O parâmetro **id** é obrigatório. Deve ser o id do imóvel com o qual se deseja comparar.
+O parâmetro **id** é obrigatório. Deve ser o código nonStop do imóvel com o qual se deseja
+comparar (ex. PG5SM).
 
-O parâmetro **limit** é opcional define a quantidade máxima de imóveis que será retornada.
+O parâmetro **limit** é opcional e define a quantidade máxima de imóveis que será retornada.
+Podem vir menos: só entram os imóveis com alguma similaridade.
 
-O parâmetro **availableFor** é obrigatório. 
+O parâmetro **availableFor** é opcional. Sem ele, vêm os imóveis de venda e os de locação.
 
 Caso **availableFor** seja **VENDA** serão excluídos os imóveis que não 
 estão disponíveis para venda.
@@ -71,23 +97,20 @@ estão disponíveis para venda.
 Caso **availableFor** seja **LOCACAO** serão excluídos os imóveis que não 
 estão disponíveis para locação.
 
-Retorna uma lista de [CardProperty](/types/property#cardproperty)
+Retorna uma lista de [CardProperty](/types/property#cardproperty). O resultado fica guardado
+por até 24 horas, então um imóvel que acabou de entrar no site pode demorar a aparecer aqui.
 
 ``` ts filename="actions.ts" copy
-export async function getSimilar({
-  id,
-  limit,
-  availableFor,
-}: {
+export async function getSimilar(query: {
   id: string;
-  limit: number;
-  availableFor: AvailableFor;
+  limit?: number;
+  availableFor?: AvailableFor;
 }) {
   const headers = new Headers();
   headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
   const response = await fetch(
-    `https://www.usenonstop.com/api/unstable/imoveis/similar?id=${id}&limit=${limit}&availableFor=${availableFor}`,
-    { headers },
+    `${BASE_URL}/${VERSION}/imoveis/similar?${toQuery(query)}`,
+    { headers, ...CONFIG },
   );
 
   if (response.ok) return (await response.json()) as CardProperty[];
@@ -97,7 +120,7 @@ export async function getSimilar({
 <br />
 
 
-## /unstable/imoveis/[id]
+## /unstable/imoveis/[id] [#ficha]
 **Method: <span style={{color: "green"}}>GET</span>**
 
 Essa rota recebe as informações completas de um imóvel. Utilize o código nonStop
@@ -105,9 +128,11 @@ como id (ex. PG5SM). Na URL criada pela nonStop o id é o último campo.
 
 Por exemplo: apartamento-tipo-para-locacao-com-4-quartos-moema-sao-paulo-sp-id-PG5SM.
 
-
-
 Retorna uma [Property](/types/property#property)
+
+Os erros são `400` com `{"error": "id inválido"}`, quando o código não tem 5 caracteres
+entre letras maiúsculas e números, e `404` com `{"error": "imóvel não encontrado"}`, quando
+ele não existe ou está com pendência no cadastro.
 
 ``` ts filename="actions.ts" copy
 export async function getProperty(base36Id: string) {
@@ -126,9 +151,9 @@ export async function getProperty(base36Id: string) {
 ## /unstable/imoveis/estados
 **Method: <span style={{color: "green"}}>GET</span>**
 
-Essa rota recebe uma lista de todos os estados que contém imóveis selecionados no
-[painel de integrações](https://www.usenonstop.com/integracao). Essa lista pode
-ser utilizada para alimentar um dropdown nos filtros de busca por exemplo.
+Essa rota recebe uma lista de todos os estados que contém imóveis escolhidos em
+[Site → Listagem de imóveis](https://www.usenonstop.com/site?editar=imoveis). Essa lista
+pode ser utilizada para alimentar um dropdown nos filtros de busca por exemplo.
 
 Retorna uma lista de [UF](/types/general#uf)
 
@@ -149,8 +174,10 @@ export async function getStates() {
 ## /unstable/imoveis/cidades
 **Method: <span style={{color: "green"}}>GET</span>**
 
-Essa rota recebe uma lista de todas as cidades que contém imóveis selecionados no
-[painel de integrações](https://www.usenonstop.com/integracao).  
+Essa rota recebe uma lista de todas as cidades que contém imóveis escolhidos em
+[Site → Listagem de imóveis](https://www.usenonstop.com/site?editar=imoveis). Elas vêm
+ordenadas por relevância (as cidades com mais imóveis vêm primeiro).
+
 Essa lista pode ser utilizada para alimentar um autocomplete nos filtros de busca
 por exemplo.
 
@@ -158,14 +185,16 @@ Ela aceita três Query Strings opcionais:
 
 
 ``` ts filename="types.ts" copy
-state?: UF | null
-query?: string | null
+state?: UF
+query?: string
 limit?: number
 ```
 O parâmetro **state**  restringe a busca pelo estado selecionado.  
 
 O parâmetro **query** faz uma busca de texto pelo termo e retorna as cidades
 correspondentes.
+
+O parâmetro **limit** define a quantidade máxima de cidades que será retornada.
 
 Retorna uma lista de cidades como string.
 
@@ -175,14 +204,14 @@ export async function getCities({
   query,
   limit = 10,
 }: {
-  state?: string | null;
-  query?: string | null;
+  state?: UF;
+  query?: string;
   limit?: number;
-}) {
+} = {}) {
   const headers = new Headers();
   headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
   const response = await fetch(
-    `${BASE_URL}/${VERSION}/imoveis/cidades?state=${state}&query=${query}&limit=${limit}`,
+    `${BASE_URL}/${VERSION}/imoveis/cidades?${toQuery({ state, query, limit })}`,
     { headers, ...CONFIG },
   );
   if (response.ok) return (await response.json()) as string[];
@@ -190,13 +219,13 @@ export async function getCities({
 }
 ```
 <br />
-#
+
 ## /unstable/imoveis/bairros
 **Method: <span style={{color: "green"}}>GET</span>**
 
-Essa rota recebe uma lista de todos os bairros que contém imóveis selecionados no
-[painel de integrações](https://www.usenonstop.com/integracao). Eles vêm ordenados
-por relevância (os bairros com mais imóveis vêm primeiro).
+Essa rota recebe uma lista de todos os bairros que contém imóveis escolhidos em
+[Site → Listagem de imóveis](https://www.usenonstop.com/site?editar=imoveis). Eles vêm
+ordenados por relevância (os bairros com mais imóveis vêm primeiro).
 
 Essa lista pode ser utilizada para criar links para as páginas dos imóveis mais 
 relevantes ou para alimentar um dropdown/autocomplete com as opções para filtro.
@@ -204,9 +233,9 @@ relevantes ou para alimentar um dropdown/autocomplete com as opções para filtr
 Ela aceita cinco Query Strings opcionais:
 
 ``` ts filename="types.ts" copy
-state?: UF | null
-city?: string | null
-query?: string | null
+state?: UF
+city?: string
+query?: string
 limit?: number
 areas?: string[]
 ```
@@ -231,19 +260,20 @@ export async function getAreas({
   state,
   city,
   query,
-  areas = [],
+  areas,
+  limit = 10,
 }: {
   state?: UF;
   city?: string;
   query?: string;
   areas?: string[];
-}) {
+  limit?: number;
+} = {}) {
   const headers = new Headers();
   headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
   const response = await fetch(
-    `https://www.usenonstop.com/api/unstable/imoveis/bairros?state=${state}&city=${city}&limit=${limit}
-&query=${query}&areas=${areas.join(",")}`,
-    { headers },
+    `${BASE_URL}/${VERSION}/imoveis/bairros?${toQuery({ state, city, query, areas, limit })}`,
+    { headers, ...CONFIG },
   );
   if (response.ok) return (await response.json()) as string[];
   return [];
@@ -254,8 +284,9 @@ export async function getAreas({
 ## /unstable/imoveis/todos
 **Method: <span style={{color: "green"}}>GET</span>**
 
-Essa rota recebe uma lista de todos os imóveis selecionados no
-[painel de integrações](https://www.usenonstop.com/integracao). 
+Essa rota recebe uma lista de todos os imóveis escolhidos em
+[Site → Listagem de imóveis](https://www.usenonstop.com/site?editar=imoveis), menos os que
+estão [em espera](#quais-imoveis-aparecem).
 
 Essa lista pode ser utilizada para criar a página de busca de imóveis do site de
 uma imobiliária.
@@ -263,12 +294,12 @@ uma imobiliária.
 Ela aceita as seguintes Query Strings:
 
 ``` ts filename="types.ts" copy
-availableFor: "VENDA" | "LOCACAO"
+availableFor?: "VENDA" | "LOCACAO" //default: "VENDA"
 currentPage?: number //default: 1
 perPage?: number //default: 10
 sortBy?: PropertySort //default: "_id"
 sortOrder?: 1 | -1 //default: 1
-cursor?: string //_id do último item; ativa a paginação por seek
+cursor?: string //vazio na primeira página; depois, o nextCursor da resposta anterior
 search?: string
 minVal?: number
 maxVal?: number
@@ -322,7 +353,8 @@ O parâmetro **perPage** é opcional e define a quantidade de resultados por pá
 > descarta em silêncio parâmetro que não reconhece, então `?limit=100&page=2` não
 > dá erro: ela responde com os 10 primeiros imóveis, como se nada tivesse sido
 > enviado. (`limit` existe, mas em outras rotas: `/imoveis/home`,
-> `/imoveis/similar` e `/imoveis/cidades`.)
+> `/imoveis/similar`, `/imoveis/cidades` e `/imoveis/bairros`. Sem ele, essas
+> rotas respondem com tudo.)
 
 O parâmetro **availableFor** é opcional e irá remover os imóveis que não estejam
 disponíveis para a transação selecionada. **Quando omitido vale `"VENDA"`.**
@@ -334,8 +366,10 @@ disponíveis para a transação selecionada. **Quando omitido vale `"VENDA"`.**
 > com `availableFor=LOCACAO` e junte os resultados pelo campo `id` (um imóvel
 > disponível para as duas transações aparece nas duas listas).
 
-Os parâmetros **sortBy** e **sortOrder** são obrigatórios definem a ordenação dos resultados. sortBy é o campo e 1 para 
-crescente ou -1 para decrescente.
+Os parâmetros **sortBy** e **sortOrder** são opcionais e definem a ordenação dos resultados.
+`sortBy` é o campo (padrão: `_id`, a ordem de cadastro) e `sortOrder` é `1` para crescente
+(padrão) ou `-1` para decrescente. Do mais novo para o mais antigo é
+`sortBy=_id&sortOrder=-1`.
 
 Na ordenação por `valuePerSquareMeter` (o R$/m² de venda), os imóveis sem R$/m² e
 os de valor implausível vão para o **fim**, nas duas direções. Implausível é acima
@@ -345,16 +379,25 @@ piso, porque o R$/m² dele é sobre a área do terreno, e terra rural a R$ 20/m�
 real. Nem sempre foi assim: até 29/11/2026, o crescente abria justamente com esses
 imóveis.
 
-O parâmetro **cursor** é opcional e ativa a paginação por *seek* (apenas com a
-ordenação padrão por `_id`), recomendada para rolagem infinita: em vez de
-`currentPage`, envie no `cursor` o `_id` do último imóvel da página anterior
-(omita-o na primeira página). A resposta passa a trazer **nextCursor** — o `_id`
-a enviar na próxima requisição, ou `null` quando não há mais páginas. O **total**
-só é retornado na primeira página (sem `cursor`); guarde-o no cliente. Sem
-`cursor`, a rota mantém a paginação clássica por `currentPage`.
+O parâmetro **cursor** é opcional e ativa a paginação por cursor, recomendada para rolagem
+infinita e para ler o catálogo inteiro. Ela funciona só com a ordenação por `_id`:
 
-O parâmetro **search** é obrigatório e é usado para realizar uma busca nos seguintes campos: endereço, condomínio, 
-código nonStop, código imobiliária.
+1. Na primeira página, envie o parâmetro **vazio** (`cursor=`). É a presença dele que ativa
+   essa paginação. A resposta traz o **total** e o **nextCursor**.
+2. Nas seguintes, envie no `cursor` o **nextCursor** da resposta anterior. Elas não trazem o
+   `total`: guarde o da primeira.
+3. Quando o `nextCursor` vier `null`, não há mais páginas.
+
+Sem o parâmetro `cursor`, a paginação é por `currentPage`: o `total` vem em todas as páginas
+e não há `nextCursor`.
+
+> ⚠️ **Omitir o `cursor` na primeira página não ativa a paginação por cursor.** Até
+> 30/12/2026 esta página dizia para omitir, e para enviar depois o `_id` do último imóvel. O
+> card não tem `_id` (o campo é `id`), e um `cursor` inválido é ignorado: a rota responde
+> sempre com a primeira página. Se a sua listagem repete os mesmos imóveis, é isso.
+
+O parâmetro **search** é opcional e é usado para realizar uma busca nos seguintes campos:
+endereço, condomínio, código nonStop, código imobiliária.
 
 Os parâmetros **minVal** e **maxVal** são opcionais e irão definir os limites de preço de acordo com o tipo de
 transação selecionada (venda ou locação).
@@ -379,6 +422,8 @@ do ano de construção: o do condomínio ou, quando o condomínio não tem, o do
 próprio imóvel.
 
 O parâmetro **minBaths** é opcional e irá definir a quantidade mínima de banheiros.
+
+O parâmetro **minRooms** é opcional e irá definir a quantidade mínima de dormitórios.
 
 O parâmetro **minSuites** é opcional e irá definir a quantidade mínima de suítes.
 
@@ -448,8 +493,8 @@ Para descobrir o id, abra `/colecoes`, clique em compartilhar no card da coleç�
 e copie o valor de `collectionId` do link.
 
 A coleção só **estreita**: o resultado é sempre a interseção com os imóveis
-selecionados no painel de integrações, então ela nunca devolve um imóvel que não
-esteja publicado no site. Paginação, `total` e ordenação seguem valendo
+escolhidos para o site, então ela nunca devolve um imóvel que não
+esteja publicado nele. Paginação, `total` e ordenação seguem valendo
 normalmente, já sobre o conjunto reduzido.
 
 ``` ts filename="actions.ts" copy
@@ -492,69 +537,68 @@ O parâmetro **paths** é opcional e aceita uma lista de perímetros codificados
 > desenha polígono, confira o nome que está enviando.
 
 Retorna um objeto com a lista de [CardProperty](/types/property#cardproperty)
-que serão exibidas na paginação e o total de resultados.
+que serão exibidas na paginação e o total de resultados. O `total` pode ficar até 5
+minutos atrás da lista.
 
 Cada card traz **rooms** e **suites** — ambos `null` quando o imóvel não é
 residencial —, então dá para exibir dormitórios e suítes direto na listagem, sem
 uma segunda chamada na ficha do imóvel.
 
 ``` ts filename="actions.ts" copy
-export async function getAllProperties(body: PropertiesApiBody, query: PropertiesQuery) {
-  const {
-    perPage,
-    currentPage,
-    availableFor,
-    sortBy,
-    sortOrder,
-    search,
-    minVal,
-    maxVal,
-    minPrivate,
-    maxPrivate,
-    minLand,
-    maxLand,
-    minFloor,
-    maxFloor
-    minBaths,
-    minRooms,
-    minSuites,
-    minParkingLots,
-    accepts,
-    use,
-    userSlug,
-    face,
-    status,
-    type,
-    state,
-    city,
-    areas,
-    condoFeatures,
-    features,
-    selected,
-    paths
-  } = query;
+type PropertiesQuery = {
+  availableFor?: AvailableFor;
+  currentPage?: number;
+  perPage?: number;
+  cursor?: string;
+  sortBy?: PropertySort;
+  sortOrder?: 1 | -1;
+  search?: string;
+  minVal?: number;
+  maxVal?: number;
+  minRooms?: number;
+  type?: PropertyType[];
+  state?: UF;
+  city?: string;
+  areas?: string[];
+  // e os outros parâmetros da lista acima que o seu site usar
+};
+
+export async function getAllProperties(query: PropertiesQuery = {}) {
   const headers = new Headers();
   headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
-  const response = await fetch(`https://www.usenonstop.com/api/unstable/imoveis/todos?
-  perPage=${perPage}&currentPage=${currentPage}&availableFor=${availableFor}&sortBy=${sortBy}
-  &sortOrder=${sortOrder}&search=${search}&minVal=${minVal}&maxVal=${maxVal}
-  &minPrivate=${minPrivate}$maxPrivate=${maxPrivate}$minLand=${minLand}&maxLand=${maxLand}
-  &minFloor=${minFloor}&maxFloor=${maxFloor}&minBaths=${minBaths}&minRooms${minRooms}
-  &minSuites=${minSuites}&minParkingLots=${minParkingLots}&accepts=${accepts}&use=${use}
-  &userSlug=${useSlug}&face=${face}&status=${status}&type=${type}&state=${state}&city=${city}
-  &areas=${areas}&condoFeatures=${condoFeatures}&features=${features}&selected=${selected}
-  &paths=${paths}`, {
-    headers,
-  });
+  const response = await fetch(
+    `${BASE_URL}/${VERSION}/imoveis/todos?${toQuery(query)}`,
+    { headers, ...CONFIG },
+  );
 
-  if (response.ok)
-    return (await response.json()) as {
-      properties: CardProperty[];
-      total?: number; // sempre com currentPage; só na 1ª página (sem cursor) no seek
-      nextCursor?: string | null; // apenas na paginação por cursor
-      advertiser: { id: string; slug: string; name: string | null } | null;
-    };
-  return {properties: [], total: 0};
+  // Erro não é lista vazia: quem sincroniza tiraria do ar os imóveis que faltaram.
+  if (!response.ok)
+    throw new Error(`nonStop ${response.status}: ${await response.text()}`);
+
+  return (await response.json()) as {
+    properties: CardProperty[];
+    total?: number; // na paginação por cursor, só na primeira página
+    nextCursor?: string | null; // só na paginação por cursor
+    advertiser: { id: string; slug: string; name: string | null } | null;
+  };
+}
+```
+
+Para ler o catálogo inteiro, siga o `nextCursor` até ele vir `null`:
+
+``` ts filename="actions.ts" copy
+export async function getWholeCatalog(availableFor: AvailableFor) {
+  const all: CardProperty[] = [];
+  let cursor: string | null = ""; // vazio na primeira página
+
+  while (cursor !== null) {
+    const page: Awaited<ReturnType<typeof getAllProperties>> =
+      await getAllProperties({ availableFor, perPage: 100, cursor });
+    all.push(...page.properties);
+    cursor = page.nextCursor ?? null;
+  }
+
+  return all;
 }
 ```
 
@@ -575,7 +619,7 @@ clusters são criados com todos os imóveis filtrados na rota /imoveis/todos. O 
 Ela aceita as seguintes Query Strings:
 
 ``` ts filename="types.ts" copy
-availableFor: "VENDA" | "LOCACAO"
+availableFor?: "VENDA" | "LOCACAO" //default: "VENDA"
 search?: string
 minVal?: number
 maxVal?: number
@@ -623,7 +667,9 @@ bounds: string
 
 O parâmetro **zoom** é obrigatório e recebe um número para configurar o zoom do mapa.
 
-O parâmetro **bounds** é obrigatório e recebe uma string com uma string JSON no formato MapBounds.
+O parâmetro **bounds** é obrigatório e recebe os limites do mapa em JSON, no formato
+[MapBounds](/types/property): os cantos nordeste e sudoeste, como em
+`{"NE":{"lat":-23.5,"lng":-46.6},"SW":{"lat":-23.6,"lng":-46.7}}`.
 
 O restante dos parâmetros daqui são os mesmos que são utilizados na rota /imoveis/todos —
 inclusive o **collectionId**, que aqui vale para os marcadores exatamente como
@@ -631,58 +677,26 @@ vale para a lista (mesma interseção com os imóveis do site e mesmo **400** de
 coleção inexistente). Mande o mesmo `collectionId` nas duas rotas para o mapa e
 a listagem não divergirem.
 
-Retorna  uma lista de [Marker](/types/property#marker)
-que serão exibidas na paginação e o total de resultados.
+Retorna uma lista de [Marker](/types/property#marker)
 
 ``` ts filename="actions.ts" copy
-export async function getMarkers(body: MarkersApiBody) {
-  const {
-    availableFor,
-    search,
-    minVal,
-    maxVal,
-    minPrivate,
-    maxPrivate,
-    minLand,
-    maxLand,
-    minFloor,
-    maxFloor,
-    minBaths,
-    minRooms,
-    minSuites,
-    minParkingLots,
-    accepts,
-    minTax,
-    maxTax,
-    minCondo,
-    maxCondo,
-    use,
-    face,
-    state,
-    city,
-    areas,
-    condoFeatures,
-    features,
-    status,
-    type,
-    userSlug,
-    selected,
-    paths
-    zoom,
-    bounds
-  } = query;
+// Os mesmos filtros do getAllProperties, mais o zoom e os limites do mapa.
+type MarkersQuery = Omit<
+  PropertiesQuery,
+  "currentPage" | "perPage" | "cursor" | "sortBy" | "sortOrder"
+> & {
+  zoom: number;
+  bounds: MapBounds;
+};
+
+export async function getMarkers({ bounds, ...filters }: MarkersQuery) {
   const headers = new Headers();
   headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
-  const response = await fetch(`https://www.usenonstop.com/api/unstable/imoveis/markers?
-  availableFor=${availableFor}&search=${search}&minVal=${minVal}&maxVal=${maxVal}
-  &minPrivate=${minPrivate}$maxPrivate=${maxPrivate}$minLand=${minLand}&maxLand=${maxLand}
-  &minFloor=${minFloor}&maxFloor=${maxFloor}&minBaths=${minBaths}&minRooms${minRooms}
-  &minSuites=${minSuites}&minParkingLots=${minParkingLots}&accepts=${accepts}&use=${use}
-  &userSlug=${useSlug}&face=${face}&status=${status}&type=${type}&state=${state}&city=${city}
-  &areas=${areas}&condoFeatures=${condoFeatures}&features=${features}&selected=${selected}
-  &paths=${paths}&zoom=${zoom}&bounds=${bounds}`, {
-    headers,
-  });
+  const query = toQuery({ ...filters, bounds: JSON.stringify(bounds) });
+  const response = await fetch(
+    `${BASE_URL}/${VERSION}/imoveis/markers?${query}`,
+    { headers, ...CONFIG },
+  );
   if (response.ok) return (await response.json()) as Marker[];
   return [];
 }

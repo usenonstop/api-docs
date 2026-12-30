@@ -10,8 +10,12 @@ import type { UserEmbed } from "~/types/user";
 
 export type Transaction = "sale" | "longStay";
 
+// O filtro `availableFor` das rotas de imóveis.
+export type AvailableFor = "VENDA" | "LOCACAO";
+
 interface Values {
   sale: number | null;
+  saleAssessment: number | null; // a avaliação de venda, quando o corretor informou
   longStay: number | null;
   condoFee: number | null;
   propertyTax: number | null;
@@ -154,7 +158,9 @@ interface Mgmt {
   hideAddress: boolean;
   hideFloor: boolean;
   hidePrice: boolean;
-  disallowPortals: boolean;
+  disallowPortals: boolean; // não anunciar em portais
+  disallowQuintoAndar: boolean; // não anunciar no QuintoAndar
+  shareWithTeam?: boolean; // liberado para os colegas da imobiliária
 }
 
 interface Fees {
@@ -176,10 +182,12 @@ type Pendency =
   | "USUFRUTO";
 
 type TransactionStatus =
-  | "SEM_OBSERVACOES"
+  | "SEM_OBSERVACOES" // disponível
   | "EM_NEGOCIACAO"
   | "VENDIDO"
   | "ALUGADO"
+  | "INDISPONIVEL"
+  | "DUE_DILIGENCE_REPROVADA";
 
 type ResidentialType =
   | "TERRENO_RESIDENCIAL"
@@ -209,6 +217,12 @@ export type CommercialType =
   | "LOJA_DE_RUA"
   | "LOJA_DE_FACHADA_ATIVA";
 
+type IndustrialType = "TERRENO_INDUSTRIAL" | "GALPAO_INDUSTRIAL";
+
+type RuralType = "TERRENO_RURAL" | "CASA_RURAL";
+
+type LogisticalType = "GALPAO_LOGISTICO" | "TERRENO_LOGISTICO";
+
 type PropertySort =
   | "_id"
   | "user.name"
@@ -227,15 +241,16 @@ type ParkingLotCoverage = "COBERTA" | "DESCOBERTA";
 type ParkingLotAccess = "INDEPENDENTE" | "PRESA_ENTRE_SI" | "PRESA_DE_TERCEIRO";
 type ParkingLotEvCharger = "INSTALADO" | "INFRAESTRUTURA";
 
-// Enquadramento legal da unidade, no filtro `classification`. Não é tipo de
-// imóvel: vale para qualquer tipo (um studio pode ser NR, um apartamento HMP).
+// Enquadramento legal da unidade, na ficha do imóvel e no filtro
+// `classification`. Não é tipo de imóvel: vale para qualquer tipo (um studio
+// pode ser NR, um apartamento HMP).
 type UnitClassification =
-  | "NR_HOSPEDAGEM"
-  | "NR_OUTROS"
-  | "R2V"
-  | "HIS_1"
+  | "NR_HOSPEDAGEM" // não residencial: hospedagem (flat comercial)
+  | "NR_OUTROS" // não residencial: escritório, consultório ou loja
+  | "R2V" // residencial
+  | "HIS_1" // habitação de interesse social
   | "HIS_2"
-  | "HMP";
+  | "HMP"; // habitação de mercado popular
 
 type FilterCondoFeature =
   | "ACADEMIA"
@@ -409,6 +424,7 @@ export interface CommonFields {
   updatedAt: Date;
   createdAt: Date;
   directFromDeveloper: boolean; // "Direto com a construtora": quem vende é a própria construtora, e não um investidor que comprou dela
+  classification: UnitClassification | null; // null = sem enquadramento informado
 }
 
 interface ResidentialProperty extends CommonFields {
@@ -423,7 +439,27 @@ interface CommercialProperty extends CommonFields {
   type: CommercialType;
 }
 
-export type Property = ResidentialProperty | CommercialProperty;
+interface IndustrialProperty extends CommonFields {
+  use: "INDUSTRIAL";
+  type: IndustrialType;
+}
+
+interface RuralProperty extends CommonFields {
+  use: "RURAL";
+  type: RuralType;
+}
+
+interface LogisticalProperty extends CommonFields {
+  use: "LOGISTICO";
+  type: LogisticalType;
+}
+
+export type Property =
+  | ResidentialProperty
+  | CommercialProperty
+  | IndustrialProperty
+  | RuralProperty
+  | LogisticalProperty;
 ```
 
 ## Marker

@@ -1,5 +1,122 @@
-## Em breve
+## /unstable/condominios/todos
+**Method: <span style={{color: "green"}}>GET</span>**
 
-Ainda não temos essa página, mas já temos as APIs de agentes funcionando, veja 
-nosso [exemplo](https://github.com/usenonstop/nonstop-site). Se tiver alguma dúvida
-nos chame pelo whatsapp.
+Essa rota retorna a lista paginada dos condomínios cadastrados pela conta do token. Na
+conta de uma imobiliária, entram também os cadastrados pelos corretores dela. Pode ser
+utilizada para criar a página de condomínios do site.
+
+Ela aceita as seguintes Query Strings:
+
+``` ts filename="types.ts" copy
+currPage: number
+perPage: number
+```
+
+Os parâmetros **currPage** e **perPage** são obrigatórios e definem a paginação, a partir da
+página `1`. Sem um deles, a resposta é `400`. Aqui o nome é `currPage`, e não `currentPage`
+como em `/imoveis/todos`.
+
+A lista não tem busca nem ordenação.
+
+Retorna um objeto com a lista de [CondoCard](/types/condo#condocard) e o total de
+resultados.
+
+``` ts filename="actions.ts" copy
+export async function getAllCondos(query: { currPage: number; perPage: number }) {
+  const headers = new Headers();
+  headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
+  const response = await fetch(
+    `${BASE_URL}/${VERSION}/condominios/todos?${toQuery(query)}`,
+    { headers, ...CONFIG },
+  );
+  if (response.ok)
+    return (await response.json()) as { condos: CondoCard[]; total: number };
+  return { condos: [], total: 0 };
+}
+```
+
+O `toQuery`, o `BASE_URL`, o `VERSION` e o `CONFIG` dos exemplos estão em
+[Primeiros passos](/first#requisições).
+
+<br />
+
+## /unstable/condominios/[id]
+**Method: <span style={{color: "green"}}>GET</span>**
+
+Essa rota retorna as informações completas de um condomínio. O `id` é o que vem na lista
+acima.
+
+Retorna um objeto com o [Condo](/types/condo#condo) no campo `condo`. Quando o condomínio
+não existe ou é de outra conta, a resposta é `404` com `{ "error": "condo not found" }`. Um
+`id` fora do formato responde `500`.
+
+``` ts filename="actions.ts" copy
+export async function getCondo(id: string) {
+  const headers = new Headers();
+  headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
+  const response = await fetch(
+    `${BASE_URL}/${VERSION}/condominios/${id}`,
+    { headers, ...CONFIG },
+  );
+  if (response.ok) {
+    const { condo } = (await response.json()) as { condo: Condo };
+    return condo;
+  }
+  return null;
+}
+```
+<br />
+
+## /unstable/condominios/portfolio/[id]
+**Method: <span style={{color: "green"}}>GET</span>**
+
+Essa rota retorna a lista paginada dos imóveis de um condomínio. Entram só os da conta do
+token e, na conta de uma imobiliária, os dos corretores dela. Permite separar entre os
+imóveis que estão no site e os vendidos.
+
+O `id` é o do condomínio: o que vem nas rotas acima ou no campo `condo.id` de um imóvel.
+
+Ela aceita as seguintes Query Strings:
+
+``` ts filename="types.ts" copy
+currPage: number
+perPage: number
+sold: boolean
+```
+
+Os três parâmetros são obrigatórios. Sem um deles, a resposta é `400`, e o `error` é um
+objeto com os detalhes da validação, não um texto.
+
+Quando **sold** é `false`, a rota retorna os imóveis publicados no site, menos os que estão
+[em espera](/versions/unstable/apis/property#quais-imoveis-aparecem), do mais novo para o mais
+antigo. Quando é `true`, retorna os vendidos, do maior para o menor valor de venda. Nos
+vendidos, `values.sale` é o valor do negócio fechado, quando a venda foi declarada na nonStop.
+
+Retorna um objeto com a lista de [CardProperty](/types/property#cardproperty) e o total de
+resultados.
+
+``` ts filename="actions.ts" copy
+export async function getCondoPortfolio({
+  id,
+  ...query
+}: {
+  id: string;
+  currPage: number;
+  perPage: number;
+  sold: boolean;
+}) {
+  const headers = new Headers();
+  headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
+  const response = await fetch(
+    `${BASE_URL}/${VERSION}/condominios/portfolio/${id}?${toQuery(query)}`,
+    { headers, ...CONFIG },
+  );
+  if (response.ok)
+    return (await response.json()) as {
+      properties: CardProperty[];
+      total: number;
+    };
+  return { properties: [], total: 0 };
+}
+```
+<br />

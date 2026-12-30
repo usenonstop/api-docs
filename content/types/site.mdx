@@ -16,11 +16,13 @@ export interface Contact {
   name: string | null;
   phone: string | null;
   whatsapp: string | null;
-  email: string;
-  address: Address;
+  favicon?: string | null; // URL do ícone do site
+  email: string; // o profissional; o de login só quando não há profissional
+  image: string | null; // foto do corretor ou logo da imobiliária
+  address: OptionalAddress;
   socialMedias: SocialMedia[];
-  creci: string | null
-  about: string | null
-  brokerage: Brokerage | null
+  creci: string | null;
+  about: string | null;
+  brokerage: Brokerage | null; // a imobiliária do corretor; null na conta da imobiliária
 }
 ```

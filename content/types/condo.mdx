@@ -1,5 +1,6 @@
 ``` ts filename="condo.d.ts" copy
-import type { Address } from "~/types/general";
+import type { Address, MinMax } from "~/types/general";
+import type { UserEmbed } from "~/types/user";
 
 type CondoFeatures =
   | "ACADEMIA"
@@ -104,3 +105,58 @@ morador instalar o próprio carregador. O carregador particular de cada vaga vem
 no imóvel, em `ParkingLot.evCharger`. `VAGA_CARRO_ELETRICO` é um valor antigo e
 ambíguo: continua aparecendo nos condomínios que o têm, mas não é mais marcado
 em cadastro novo.
+
+## CondoCard
+O condomínio na lista de [/unstable/condominios/todos](/versions/unstable/apis/condo).
+
+``` ts filename="condo-card.d.ts" copy
+export type CondoType =
+  | "RESIDENCIAL_VERTICAL"
+  | "RESIDENCIAL_HORIZONTAL"
+  | "COMERCIAL"
+  | "INDUSTRIAL"
+  | "RURAL"
+  | "LOGISTICO";
+
+export interface CondoCard {
+  id: string;
+  type: CondoType;
+  name: string;
+  yearOfConstruction: number | null;
+  address: Address; // o `complement` é sempre null
+  image: string | null; // a primeira foto do condomínio
+  rooms: MinMax;
+  baths: MinMax;
+  parkingLots: MinMax;
+  areas: MinMax;
+}
+```
+
+Os campos `MinMax` são a faixa dos imóveis cadastrados na nonStop naquele condomínio, do menor
+ao maior. Em `areas` entram a área privativa e a de terreno. Quando nenhum imóvel tem o dado, os
+dois lados vêm `0` ou `null`.
+
+## Condo
+O condomínio completo, em
+[/unstable/condominios/[id]](/versions/unstable/apis/condo#unstablecondominiosid).
+
+``` ts filename="condo-full.d.ts" copy
+export interface Condo {
+  id: string;
+  type: CondoType;
+  name: string;
+  description: string | null;
+  yearOfConstruction: number | null;
+  receptionPhone: string | null; // telefone da portaria
+  address: Address; // o `complement` é sempre null
+  features: CondoFeatures[];
+  media: Media;
+  user: UserEmbed; // quem cadastrou o condomínio
+  rooms: MinMax;
+  baths: MinMax;
+  parkingLots: MinMax;
+  areas: MinMax;
+  sale: MinMax; // valor de venda
+  longStay: MinMax; // valor de locação
+}
+```

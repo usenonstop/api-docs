@@ -3,7 +3,7 @@ import { Callout } from 'nextra/components'
 ## Plano
  
   Para utilizar as integrações da nonStop você vai precisar de um plano ativo. Caso ainda não tenha um entre em contato por
-  [este](https://wa.me/11916071818) whatsapp e fale com o Fernando.
+  [este](https://wa.me/5511916071818) whatsapp e fale com o Fernando.
 
   Caso você esteja desenvolvendo para um cliente verifique se ele já tem um plano ativo. Caso positivo, peça para ele seguir o próximo passo e te passar o token de acesso.
 
@@ -23,6 +23,10 @@ Se você suspeitar que o token foi comprometido, gere um novo pelo botão de ren
 canto superior direito do campo. **O token anterior deixa de funcionar na hora**, em
 todas as integrações que o usam: atualize cada uma delas com o novo. Uma chamada com o
 token antigo responde `400` com `token revogado: use o token atual da conta (Configurações › API e webhooks)`.
+
+Na conta da imobiliária, renovar o token troca também os links dos
+[arquivos XML](/versions/unstable/xml): o do estoque para IA e o da aba iList. Quem usa um
+deles precisa receber o link novo.
 
 <Callout type="warning">
   **Até 13/10/2026, renovar não revogava o token anterior.** Todo token já emitido
@@ -45,13 +49,40 @@ imóveis do que o cliente vê no painel dele), e não como falha de autenticaç�
 
 ## Requisições
 
-A URL base é: https://www.usenonstop.com/api
+A URL base é `https://www.usenonstop.com/api`. Depois dela vêm a versão (`unstable`) e a
+rota. Toda requisição leva o token no header `Authorization`:
 
-As requisições feitas para as APIs da nonStop deverão utilizar nos headers o campo:  
-  
-Authorization: Bearer [token]
+``` bash filename="terminal" copy
+curl "https://www.usenonstop.com/api/unstable/imoveis/estados" \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
 
+Os exemplos em TypeScript desta documentação usam as constantes e a função abaixo. O token
+fica na variável de ambiente `NONSTOP_TOKEN`, lida por `env.NONSTOP_TOKEN`.
 
+``` ts filename="nonstop.ts" copy
+export const BASE_URL = "https://www.usenonstop.com/api";
+export const VERSION = "unstable";
+// Opções do fetch que valem para todas as chamadas, como o cache.
+export const CONFIG: RequestInit = {};
+
+type QueryValue = string | number | boolean | readonly string[] | null | undefined;
+
+// Monta a query string sem os filtros vazios. As listas vão separadas por vírgula.
+export function toQuery(params: Record<string, QueryValue>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === null || value === undefined) continue;
+    if (Array.isArray(value) && value.length === 0) continue;
+    query.set(key, Array.isArray(value) ? value.join(",") : String(value));
+  }
+  return query;
+}
+```
+
+Filtro que você não vai usar não pode ir na URL. Interpolado direto, ele vira o texto
+`undefined`: a rota responde `400` (`state=undefined`) ou procura por "undefined"
+(`query=undefined`). É isso que o `toQuery` evita.
 
 ### Sobre o `www` na URL base
 
@@ -68,3 +99,27 @@ e como o redirecionamento cruza domínios o cliente HTTP descartava o header
 nenhuma e a resposta era `403 Forbidden` (ou `400 token inválido`, dependendo da
 rota), **com o token perfeitamente válido**. Se você contornou isso de alguma
 forma, ou tem um chamado aberto por causa disso, pode voltar ao normal.
+
+## Erros
+
+Quase todo erro vem em JSON, com o motivo no campo `error`:
+
+| Código | Resposta | O que houve |
+| --- | --- | --- |
+| `400` | `{"error": "token inválido"}` | Faltou o header `Authorization`, ou o token não é da nonStop |
+| `400` | `{"error": "token revogado: …"}` | O token foi renovado. Use o que aparece hoje em **Configurações › API e webhooks** |
+| `400` | `{"error": "usuário não tem plano ativo"}` | O plano da conta dona do token venceu |
+| `400` | `{"state": ["Selecione uma das opções"]}` | Um parâmetro da query é inválido. A resposta traz o nome dele e o motivo, sem o campo `error` |
+| `400` | ``{"error": "O parâmetro `slug` não é aceito nesta rota…"}`` | Quem define a conta é o token. Para filtrar por corretor, use `userSlug` |
+| `403` | `Forbidden`, em texto | Faltou o header `Authorization` em `/imoveis/todos` |
+| `404` | `{"error": "imóvel não encontrado"}` | O que você pediu não existe |
+| `500` | `{"error": "…"}` | O erro foi nosso. Se continuar, fale com a gente |
+
+- **Token errado é `400`, não `401`.** Para saber se o problema é o token, leia o texto do
+  `error`.
+- **Os parâmetros são conferidos antes do token.** Se os dois estiverem errados, a resposta
+  fala só do parâmetro.
+- **Parâmetro que a rota não conhece é ignorado, sem erro.** Se um filtro parece não ter
+  efeito, confira primeiro o nome dele.
+
+O que cada rota responde de diferente está na página dela.

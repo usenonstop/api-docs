@@ -13,6 +13,21 @@ export interface Address {
   };
 }
 
+// O endereço da própria conta: qualquer parte pode não ter sido preenchida.
+export interface OptionalAddress {
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  area: string | null;
+  city: string | null;
+  state: UF | null;
+  zipcode: string | null;
+  geo: {
+    type: "Point";
+    coordinates: number[]; // vazio quando o endereço não tem o ponto no mapa
+  };
+}
+
 type SocialMediaOption =
   | "Facebook"
   | "Instagram"
@@ -79,6 +94,6 @@ export type UF =
 ## Result
 ``` ts filename="result.d.ts" copy
 export type Result =
-  | { ok: true; message: string }
+  | { ok: true; data: string }
   | { ok: false; error: string };
 ```

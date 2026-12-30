@@ -10,7 +10,8 @@ Ela aceita uma Query Strings obrigatória que pode ser um dos
 ``` ts filename="types.ts" copy
 elemento: Elemento
 ```
-Retorna a URL do elemento como string.
+Retorna a URL do elemento como string, ou `null` se o usuário ainda não escolheu a imagem.
+Qualquer outro valor em `elemento` responde `400` com `{"error": "elemento inválido"}`.
 
 ``` ts filename="actions.ts" copy
 export async function getImage(elemento: Elemento) {
@@ -20,7 +21,7 @@ export async function getImage(elemento: Elemento) {
     `https://www.usenonstop.com/api/unstable/site/imagens?elemento=${elemento}`,
     { headers },
   );
-  if (response.ok) return (await response.json()) as string;
+  if (response.ok) return (await response.json()) as string | null;
   return null;
 }
 ```
@@ -30,7 +31,8 @@ export async function getImage(elemento: Elemento) {
 **Method: GET**
 
 Essa rota recebe as informações de contato que o usuário configura em seu
-[perfil](https://www.usenonstop.com/perfil) 
+[perfil](https://www.usenonstop.com/perfil). O `whatsapp` é o que ele configurou no site ou,
+sem ele, o do perfil. O `favicon` também vem da configuração do site.
 
 Retorna um objeto [Contact](/types/site#contact)
 
@@ -42,15 +44,7 @@ export async function getContact() {
     headers
   });
   if (response.ok) return (await response.json()) as Contact;
-  return {
-    name: null,
-    phone: null,
-    whatsapp: null,
-    email: null,
-    address: null,
-    socialMedias: [],
-    creci: null
-  };
+  return null;
 }
 ```
 <br />
@@ -62,21 +56,27 @@ Essa rota serve para que visitantes no site possam se inscrever para receber
 notícias, newsletters e campanhas por email do usuário. Os emails recebidos são
 armazenados automaticamente pela nonStop.
 
-Retorna um [Result](/types/general#result)
+Retorna um [Result](/types/general#result). Quando a inscrição não é feita, a resposta é `400`,
+com o motivo em `error`: `Email inválido` ou `Email já inscrito`. O erro de
+[token](/first#erros) vem sem o campo `ok`, só com o `error`.
 
 ``` ts filename="actions.ts" copy
 export async function subscribe(email: string) {
   const headers = new Headers();
   headers.append("Authorization", `Bearer ${env.NONSTOP_TOKEN}`);
   const response = await fetch(
-    `https://www.usenostop.com/api/unstable/site/inscrever?email=${email.toLowerCase()}`,
+    `https://www.usenonstop.com/api/unstable/site/inscrever?email=${encodeURIComponent(email.toLowerCase())}`,
     { headers },
   );
   const json = (await response.json()) as Result;
   if (!json.ok) return { status: "error", error: json.error } as const;
-  return { status: "success", message: json.message } as const;
+  return { status: "success", message: json.data } as const;
 }
 ```
+
+> ⚠️ **O domínio é `www.usenonstop.com`.** Até 30/12/2026 o exemplo acima trazia o endereço
+> errado, sem um dos "n" (`usenostop`), que não existe. Se você o copiou, nenhuma inscrição do
+> seu site chegou à nonStop.
 <br />
 
 ## /unstable/site/slug
@@ -84,7 +84,8 @@ export async function subscribe(email: string) {
 
 Essa rota serve para pegar o slug do usuário proprietário de determinado domínio customizado.
 
-Retorna uma string com o slug caso tenha sucesso ou um `{error: string}` caso falhe.
+Retorna uma string com o slug caso tenha sucesso ou um `{error: string}` caso falhe. Domínio que
+nenhuma conta usa responde `400` com `{"error": "dominio não encontrado"}`.
 
 ``` ts filename="actions.ts" copy
 export async function getSlug({ domain }: { domain: string }) {
@@ -110,8 +111,10 @@ query string: `url` é o endereço original e `slug` é o do usuário dono do si
 — o mesmo que a rota `/unstable/site/slug`, acima, devolve. Os dois são
 obrigatórios.
 
-Retorna uma string com a url gerada caso tenha sucesso ou um `{error: string}` caso falhe.
-Quando a falha é de validação, o `error` nomeia o campo — por exemplo
+Retorna uma string com o código curto da url, de 7 caracteres, caso tenha sucesso ou um
+`{error: string}` caso falhe. O código vem sozinho, sem domínio: o endereço final é o seu site
+que monta, e a rota `/unstable/site/recuperar-url`, abaixo, devolve a url original a partir dele.
+A mesma `url` tem sempre o mesmo código. Quando a falha é de validação, o `error` nomeia o campo — por exemplo
 `slug: Campo obrigatório`.
 
 ``` ts filename="actions.ts" copy
@@ -135,6 +138,7 @@ export async function createUrl({ url, slug }: { url: string; slug: string }) {
 Essa rota serve para recuperar a url original à partir de uma url amigável.
 
 Retorna uma string com a url original caso tenha sucesso ou um `{error: string}` caso falhe.
+Código que não existe responde `500` com `{"error": "url não encontrada"}`.
 
 ``` ts filename="actions.ts" copy
 export async function retrieveUrl({ short }: { short: string }) {
@@ -155,6 +159,10 @@ export async function retrieveUrl({ short }: { short: string }) {
 **Method: <span style={{color: "green"}}>GET</span>**
 
 Essa rota recebe todas as URLs das páginas dos imóveis. Pode ser usada para criação de sitemap.
+Cada uma é só o final do endereço, sem domínio, igual à `url` do
+[CardProperty](/types/property#cardproperty): por exemplo,
+`apartamento-tipo-para-locacao-com-4-quartos-moema-sao-paulo-sp-id-PG5SM`. Os imóveis
+[em espera](/versions/unstable/apis/property#quais-imoveis-aparecem) ficam de fora.
 
 A conta lida é sempre a do token enviado em `Authorization` — não existe parâmetro
 para escolher outro anunciante.

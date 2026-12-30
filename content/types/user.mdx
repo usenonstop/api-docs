@@ -1,6 +1,4 @@
 ``` ts filename="user.d.ts" copy
-import type { Address, SocialMedia } from "~/types/general";
-
 type JuridicalType =
   | "IBUYER"
   | "INCORPORADOR"
@@ -59,15 +57,6 @@ export interface UserEmbed {
   slug: string;
   brokerage: ApiBrokerageEmbed | null;
   network: NetworkEmbed | null;
-}
-
-export interface Contact {
-  name: string | null;
-  phone: string | null;
-  whatsapp: string | null;
-  email: string;
-  address: Address;
-  socialMedias: SocialMedia[];
 }
 ```
 
@@ -131,15 +120,35 @@ casa com esse mesmo e-mail, e não mais com o de login.
 
 ## UserProfile
 Perfil completo do usuário. É uma união discriminada pelo campo `type`: agentes
-(`type: "AGENTE"`) trazem `cpf`, `education`, `languages` e `brokerage`; pessoas
+(`type: "AGENTE"`) trazem `education`, `languages` e `brokerage`; pessoas
 jurídicas (`IBUYER`, `INCORPORADOR`, `IMOBILIARIA`, `GRUPO_IMOBILIARIO`,
 `FUNDO_IMOBILIARIO`, `GESTAO_DE_PATRIMONIO`) trazem apenas o `type`.
 
 ``` ts filename="user-profile.d.ts" copy
-import type { OptionalAddress, SocialMedia, UF } from "~/types/general";
-import type { ActuationArea, BrokerageEmbed, Portfolio } from "~/types/user";
+import type { SocialMedia } from "~/types/general";
+import type {
+  ActuationArea,
+  BrokerageEmbed,
+  NetworkEmbed,
+  Portfolio,
+} from "~/types/user";
 
-type Language = "PORTUGUES" | "INGLES" | "ESPANHOL" | "FRANCES" | "ALEMAO" | "ITALIANO" | "MANDARIM" | "JAPONES";
+// O idioma vem pelo código do país.
+type Language =
+  | "BR" // português
+  | "US" // inglês
+  | "ES" // espanhol
+  | "IT" // italiano
+  | "FR" // francês
+  | "DE" // alemão
+  | "CN" // mandarim
+  | "JP" // japonês
+  | "KR" // coreano
+  | "RU" // russo
+  | "IN" // hindi
+  | "SA" // árabe
+  | "IL" // hebraico
+  | "UA"; // ucraniano
 
 interface BaseProfile {
   id: string;
@@ -159,12 +168,11 @@ interface BaseProfile {
   zapRating: number | null;
   portfolio: Portfolio;
   reputation: number;
-  network: { id: string; name: string } | null;
+  network: NetworkEmbed | null;
 }
 
 interface AgentProfile extends BaseProfile {
   type: "AGENTE";
-  cpf: string | null;
   education: string | null;
   languages: Language[];
   brokerage: BrokerageEmbed | null;
