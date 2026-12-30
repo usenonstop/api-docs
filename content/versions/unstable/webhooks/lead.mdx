@@ -3,7 +3,7 @@ Disponibilizamos os seguintes webhooks para leads. Se o corretor fizer parte de 
 
 Na imobiliária, cada webhook de leads diz o que **recebe**: **CRM** (todas as leads, quando entram na nonStop), **IA de atendimento** (só as que vão para a IA) ou **Automático**, o padrão (todas, e só as da IA com o [atendimento por IA](/versions/unstable/webhooks/ia) ligado).
 
-O corpo abaixo é o formato padrão. Para receber a lead no formato da Lais, do ZAP (Grupo OLX) ou do C2S, veja [Formatos de lead](/versions/unstable/webhooks/formatos).
+O corpo abaixo é o formato padrão. Para receber a lead no formato da Lais, do ZAP (Grupo OLX) ou do C2S, ou montar o seu no Personalizado, veja [Formatos de lead](/versions/unstable/webhooks/formatos).
 
 ``` ts filename="type.d.ts" copy
 //é enviado toda vez que o corretor recebe um lead:
@@ -29,10 +29,18 @@ export interface Lead {
   }[];
   property: PropertyEmbed | null;
   client: Client;
+  // rua e número do imóvel numa linha só, com o que está oculto já de fora
+  addressString: string | null;
   transactionType: "RENT" | "SELL";
   message: string | null;
   // O que o portal manda da lead além do contato. Só vem quando ele mandou.
   portal?: LeadPortal;
+  // o tipo de anúncio que gerou a lead, e de onde veio essa informação
+  listingTier: LeadListingTier | null;
+  listingTierSource: LeadListingTierSource;
+  // de qual campanha a lead veio. `null` quando não há origem rastreada, como
+  // na lead de portal e na digitada
+  attribution: Attribution | null;
   // `true` = digitada por alguém no CRM ou em /leads; `false` = chegou de fora
   // (portal, API de leads, formulário da Meta).
   manual: boolean;
@@ -74,6 +82,60 @@ type LeadPortalChannel =
 
 O `channel` vem como o portal mandou: um canal novo do Grupo OLX chega com o nome dele, mesmo fora da lista.
 
+## LeadListingTier
+``` ts filename="type.d.ts" copy
+// O tipo do anúncio no portal que mandou a lead. HIGHLIGHT é destaque, e
+// SUPER_HIGHLIGHT, superdestaque. Os que terminam em _FREE são o plano grátis,
+// que o próprio portal aplica ao anúncio.
+type LeadListingTier =
+  | "ZAP"
+  | "ZAP_HIGHLIGHT"
+  | "ZAP_SUPER_HIGHLIGHT"
+  | "ZAP_HIGHLIGHT_PREMIUM"
+  | "ZAP_HIGHLIGHT_SPECIAL"
+  | "CASA_MINEIRA"
+  | "CASA_MINEIRA_HIGHLIGHT"
+  | "CASA_MINEIRA_SUPER_HIGHLIGHT"
+  | "CASA_MINEIRA_FREE"
+  | "IMOVELWEB"
+  | "IMOVELWEB_HIGHLIGHT"
+  | "IMOVELWEB_SUPER_HIGHLIGHT"
+  | "IMOVELWEB_FREE"
+  | "CHAVES_NA_MAO"
+  | "CHAVES_NA_MAO_HIGHLIGHT"
+  | "SP_IMOVEL"
+  | "SP_IMOVEL_SUPER_HIGHLIGHT"
+  | "SP_IMOVEL_HOME_HIGHLIGHT";
+
+type LeadListingTierSource =
+  | "PORTAL" // o portal informou no envio (Imovelweb e Casa Mineira)
+  | "INTEGRATION" // o tipo publicado pela nonStop no portal quando a lead chegou
+  | "UNKNOWN" // a lead é de portal, mas não deu para saber o tipo
+  | "NONE"; // a lead não veio de um portal
+```
+
+## Attribution
+``` ts filename="type.d.ts" copy
+// Vem na lead do site da nonStop e na criada pela API com esses dados.
+export interface Attribution {
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  utmTerm: string | null;
+  utmContent: string | null;
+  gclid: string | null; // clique no Google Ads
+  gbraid: string | null;
+  wbraid: string | null;
+  fbclid: string | null; // clique num anúncio da Meta
+  fbp: string | null; // cookies do Pixel da Meta
+  fbc: string | null;
+  referrer: string | null; // o site de onde o visitante chegou
+  landingUrl: string | null; // a primeira página que ele abriu
+}
+```
+
+De onde vem cada dado está em [Atribuição](/marketing/atribuicao).
+
 ## PropertyEmbed
 ``` ts filename="type.d.ts" copy
 export interface PropertyEmbed {
@@ -83,13 +145,61 @@ export interface PropertyEmbed {
   image: string | null;
   use: Use;
   features: PropertyFeature[];
+  layout: PropertyLayout | null;
   type: Type;
   areas: Areas;
   manager: User;
+  sharedManager: User | null; // quem divide a gestão, quando há
 }
 ```
 
+`Address`, `Use`, `Type`, `Areas`, `PropertyFeature` e `PropertyLayout` são os mesmos do
+[webhook de imóvel](/versions/unstable/webhooks/property#property).
+
 O endereço sai como o imóvel permite. Com **Ocultar endereço** ligado no imóvel, `address.number` vem vazio (`""`) e `address.complement` vem `null`. Com **Ocultar andar**, só o `complement` vem `null`.
+
+## User
+``` ts filename="type.d.ts" copy
+// O mesmo `User` do webhook de imóvel, com a imobiliária completa.
+export interface User {
+  id: string;
+  name: string | null;
+  type:
+    | "AGENTE"
+    | "IBUYER"
+    | "INCORPORADOR"
+    | "IMOBILIARIA"
+    | "GRUPO_IMOBILIARIO"
+    | "FUNDO_IMOBILIARIO"
+    | "GESTAO_DE_PATRIMONIO";
+  email: string;
+  corporateEmail: string | null;
+  whatsapp: string | null;
+  profileImage: string | null;
+  slug: string;
+  brokerage: {
+    id: string;
+    name: string | null;
+    email: string;
+    corporateEmail: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    hrWhatsapp: string | null;
+    profileImage: string | null;
+    slug: string;
+    site: string | null;
+    type: "IMOBILIARIA";
+    network: Network | null;
+  } | null;
+  network: Network | null;
+}
+
+export interface Network {
+  id: string;
+  name: string;
+  logo: string | null;
+}
+```
 
 ## LeadOrigin
 ``` ts filename="type.d.ts" copy

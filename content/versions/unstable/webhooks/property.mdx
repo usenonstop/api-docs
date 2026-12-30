@@ -3,7 +3,7 @@ Disponibilizamos os seguintes webhooks para gerenciamento do site do corretor. C
 autenticação e regras de entrega estão em [Configuração](/versions/unstable/webhooks/configuracao).
 
 ``` ts filename="type.d.ts" copy
-//é enviado toda vez que o corretor adiciona um imóvel à seu site
+//é enviado toda vez que o corretor adiciona um imóvel ao seu site
 interface CreatePublicationWebhook {
   event: "publication:create";
   userSlug: string;
@@ -27,12 +27,26 @@ interface UpdatePropertyWebhook {
   property: Property;
 }
 
-//é enviado toda vez que o ocorre a deleção de um imóvel
+//é enviado toda vez que ocorre a deleção de um imóvel
 interface DeletePropertyWebhook {
   event: "property:delete";
   propertyId: string;
 }
 ```
+
+## Quando o imóvel fica em espera [#espera]
+
+O imóvel [em espera](/versions/unstable/apis/property#quais-imoveis-aparecem) sai do site sem
+sair da seleção do corretor. O evento depende do motivo:
+
+- **Pendência no cadastro ou venda registrada no iList:** chega um `publication:delete`. Quando ela
+  se resolve e o imóvel volta ao site, chega um `publication:create`.
+- **Em negociação:** chega um `property:update` com `transactionStatus: "EM_NEGOCIACAO"`. O
+  `publication:delete` não vem, porque o imóvel continua na seleção. Se o seu site não mostra
+  imóvel em negociação, esconda-o por esse campo.
+- **Aguardando a aprovação da imobiliária:** nenhum evento avisa. Para acompanhar esse caso, compare
+  de tempos em tempos os seus imóveis com os de
+  [/unstable/imoveis/todos](/versions/unstable/apis/property#unstableimoveistodos).
 
 ## Definição de imóvel que é enviado via webhook
 Os tipos mais complexos que compõe o imóvel estão definidos individualmente abaixo. Os links estão à direita.
@@ -47,19 +61,18 @@ export interface Property {
   suites: number | null;
   title: string;
   condo: Condo | null;
-  availableFor: ("VENDA" | "LOCACAO" | "INDISPONIVEL")[];
-  accepts: ("PERMUTA" | "FINANCIAMENTO")[];
+  available: {
+    sale: boolean;
+    longStay: boolean;
+  };
+  accepts: ("PERMUTA" | "FINANCIAMENTO" | "FGTS")[];
   status: "LANCAMENTO" | "CONSTRUCAO" | "REFORMA" | "NOVO" | "PADRAO";
   parkingLots: ParkingLot[];
-  baths: number;
+  baths: number | null;
   floor: number | null;
   face: Face | null;
   user: User;
   sharedMgmtUser: User | null;
-  registry: {
-    number: number;
-    office: string;
-  };
   values: {
     sale: number | null;
     saleAssessment: number | null;
@@ -93,15 +106,51 @@ export interface Property {
   base36Id: string;
   privateId: string | null; // código do imóvel no sistema da imobiliária; na RE/MAX, o código iList
   transactionStatus:
-  | "SEM_OBSERVACOES"
-  | "VENDIDO"
-  | "ALUGADO"
-  | "EM_NEGOCIACAO";
+    | "SEM_OBSERVACOES" // disponível
+    | "EM_NEGOCIACAO"
+    | "VENDIDO"
+    | "ALUGADO"
+    | "INDISPONIVEL"
+    | "DUE_DILIGENCE_REPROVADA";
   media: Media;
   updatedAt: Date;
   createdAt: Date;
+  directFromDeveloper: boolean; // quem vende é a própria construtora
+  classification: UnitClassification | null; // null = sem enquadramento informado
+}
+
+// Enquadramento legal da unidade.
+type UnitClassification =
+  | "NR_HOSPEDAGEM" // não residencial: hospedagem (flat comercial)
+  | "NR_OUTROS" // não residencial: escritório, consultório ou loja
+  | "R2V" // residencial
+  | "HIS_1" // habitação de interesse social
+  | "HIS_2"
+  | "HMP"; // habitação de mercado popular
+```
+
+O endereço sai como o imóvel permite. Com **Ocultar endereço** ligado, `address.number` vem vazio
+(`""`) e `address.complement` vem `null`. Com **Ocultar andar**, `floor` e `address.complement` vêm
+`null`.
+
+> ⚠️ **Campos corrigidos nesta página em 30/12/2026.** Ela ainda listava `availableFor` e
+> `registry`, que não vão no envio. Para saber se o imóvel está à venda ou para locação, use
+> `available.sale` e `available.longStay`.
+
+## Mgmt
+``` ts filename="type.d.ts" copy
+export interface Mgmt {
+  hideAddress: boolean;
+  hideFloor: boolean;
+  hidePrice: boolean;
+  disallowPortals: boolean; // não anunciar em portais
+  disallowQuintoAndar: boolean; // não anunciar no QuintoAndar
+  shareWithTeam?: boolean; // liberado para os colegas da imobiliária
 }
 ```
+
+Com `hidePrice`, os valores continuam vindo em `values`. A opção impede que parceiros anunciem o
+imóvel; o site de quem o gere pode mostrar o preço.
 
 ## Use
 ``` ts filename="type.d.ts" copy
@@ -151,7 +200,7 @@ export interface Condo {
   media: Media;
   name: string;
   address: Address;
-  yearOfConstruction: number;
+  yearOfConstruction: number | null;
 }
 ```
 
@@ -311,12 +360,13 @@ export interface User {
   id: string;
   name: string | null;
   type:
-  | "AGENTE"
-  | "IBUYER"
-  | "INCORPORADOR"
-  | "IMOBILIARIA"
-  | "FUNDO_IMOBILIARIO"
-  | "GESTAO_DE_PATRIMONIO";
+    | "AGENTE"
+    | "IBUYER"
+    | "INCORPORADOR"
+    | "IMOBILIARIA"
+    | "GRUPO_IMOBILIARIO"
+    | "FUNDO_IMOBILIARIO"
+    | "GESTAO_DE_PATRIMONIO";
   email: string;
   corporateEmail: string | null;
   whatsapp: string | null;

@@ -36,9 +36,10 @@ corretor.
 
 ### Endereço do imóvel
 
-Os formatos de parceiro levam a rua, o bairro e a cidade do imóvel, mas nunca o número nem o
-complemento. No `lead:create`, esses dois só vão quando o imóvel permite (veja
-[Lead](/versions/unstable/webhooks/lead#propertyembed)).
+Os formatos da Lais e do ZAP identificam o imóvel só pelo código, sem o endereço. O do C2S leva o
+bairro e a cidade. No [Personalizado](#personalizado), você escolhe entre a rua, o bairro, a cidade
+e o estado. O número e o complemento não vão em nenhum deles. No `lead:create`, esses dois só vão
+quando o imóvel permite (veja [Lead](/versions/unstable/webhooks/lead#propertyembed)).
 
 ### Testar
 

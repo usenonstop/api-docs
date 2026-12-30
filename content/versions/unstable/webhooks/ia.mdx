@@ -10,13 +10,13 @@ A IA não tem cadastro próprio: o endpoint dela é um webhook de leads da imobi
 da nonStop são três passos:
 
 1. **O endpoint:** a imobiliária cadastra a URL da IA, o token e a secret em
-   **Configurações → Webhooks → Webhooks de leads**, como qualquer
+   **Configurações → API e webhooks → Webhooks de leads**, como qualquer
    [webhook](/versions/unstable/webhooks/configuracao), com **Recebe: IA de atendimento**
    (ou **Automático**, o padrão).
-2. **A imobiliária liga o serviço:** **Configurações → Imobiliária → Atendimento por IA**.
-   No mesmo bloco ela decide pelas leads que ficam com a conta dela.
-3. **Cada corretor decide pelas próprias leads:** **Configurações → Notificações →
-   Atendimento por IA**.
+2. **A imobiliária liga o serviço:** **Configurações → Leads e atendimento → Atendimento por
+   IA**. No mesmo bloco ela decide pelas leads que ficam com a conta dela.
+3. **Cada corretor decide pelas próprias leads:** **Configurações → Leads → Atendimento por
+   IA**.
 
 <Callout type="info">
   Com o serviço ligado, o endpoint da IA recebe **só** as leads que vão para a IA. Nenhuma
