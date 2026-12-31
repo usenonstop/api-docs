@@ -1,5 +1,5 @@
 export default {
-  index: 'Inicio',
+  index: 'Início',
   first: 'Primeiros passos',
   marketing: 'Marketing',
   versions: 'Versões',
